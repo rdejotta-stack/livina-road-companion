@@ -1,0 +1,92 @@
+import { Capacitor, registerPlugin } from "@capacitor/core";
+
+export type InstalledApp = { packageName: string; label: string; icon?: string };
+export type NowPlaying = {
+  permission: boolean;
+  active: boolean;
+  title?: string;
+  artist?: string;
+  art?: string;
+  playing?: boolean;
+  packageName?: string;
+};
+
+interface LauncherPlugin {
+  launchApp(o: { packageName: string; adjacent: boolean }): Promise<{ adjacent: boolean }>;
+  openDialer(o: { adjacent: boolean }): Promise<{ adjacent: boolean }>;
+  listApps(): Promise<{ apps: InstalledApp[] }>;
+  isInstalled(o: { packageName: string }): Promise<{ installed: boolean }>;
+  getNowPlaying(): Promise<NowPlaying>;
+  mediaControl(o: { action: "toggle" | "next" | "previous" }): Promise<void>;
+  openMediaPermission(): Promise<void>;
+  openHomeSettings(): Promise<void>;
+}
+
+const Launcher = registerPlugin<LauncherPlugin>("Launcher");
+
+export const isNative = () => Capacitor.isNativePlatform();
+
+/** Special values that are not package names. */
+export const DIALER = "@dialer";
+export const DRAWER = "@drawer";
+
+export const KNOWN_APPS: InstalledApp[] = [
+  { packageName: "com.waze", label: "Waze" },
+  { packageName: "com.google.android.apps.maps", label: "Google Maps" },
+  { packageName: "com.spotify.music", label: "Spotify" },
+  { packageName: "com.google.android.youtube", label: "YouTube" },
+  { packageName: "com.google.android.apps.youtube.music", label: "YouTube Music" },
+  { packageName: DIALER, label: "Discador do Android" },
+];
+
+const WEB_URLS: Record<string, string> = {
+  "com.waze": "https://waze.com/ul",
+  "com.google.android.apps.maps": "https://maps.google.com",
+  "com.spotify.music": "https://open.spotify.com",
+  "com.google.android.youtube": "https://m.youtube.com",
+  "com.google.android.apps.youtube.music": "https://music.youtube.com",
+};
+
+export type LaunchResult = { ok: true; adjacent: boolean } | { ok: false; reason: string };
+
+export async function openApp(packageName: string, adjacent: boolean): Promise<LaunchResult> {
+  if (!isNative()) {
+    const url = WEB_URLS[packageName];
+    if (url) {
+      window.open(url, "_blank", "noopener");
+      return { ok: true, adjacent: false };
+    }
+    return { ok: false, reason: "Disponível quando o painel estiver instalado na central." };
+  }
+  try {
+    const r =
+      packageName === DIALER
+        ? await Launcher.openDialer({ adjacent })
+        : await Launcher.launchApp({ packageName, adjacent });
+    return { ok: true, adjacent: r.adjacent };
+  } catch {
+    return { ok: false, reason: "Esse app não está instalado na central." };
+  }
+}
+
+export async function listApps(): Promise<InstalledApp[]> {
+  if (!isNative()) return [];
+  const r = await Launcher.listApps();
+  return r.apps;
+}
+
+export async function getNowPlaying(): Promise<NowPlaying | null> {
+  if (!isNative()) return null;
+  try {
+    return await Launcher.getNowPlaying();
+  } catch {
+    return null;
+  }
+}
+
+export const mediaControl = (action: "toggle" | "next" | "previous") =>
+  isNative() ? Launcher.mediaControl({ action }).catch(() => undefined) : Promise.resolve();
+export const openMediaPermission = () =>
+  isNative() ? Launcher.openMediaPermission().catch(() => undefined) : Promise.resolve();
+export const openHomeSettings = () =>
+  isNative() ? Launcher.openHomeSettings().catch(() => undefined) : Promise.resolve();

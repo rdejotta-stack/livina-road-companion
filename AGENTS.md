@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Android app is Capacitor 7 wrapping the prerendered `/` (webDir dist/client); keep `/` prerendered and all assets bundled so it works offline in the car.
+- Native features live in android/.../LauncherPlugin.java ("Launcher" plugin); JS calls them only through src/lib/launcher.ts, which has browser fallbacks.
+- Panel is laid out on a fixed 1024x600 stage and scaled to the screen (Stage.tsx), so the look is identical on any head unit density.
+- Settings and trip data stay in device localStorage: single-device launcher, no account.
