@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { haversineKm, speedKmh } from "@/lib/trip";
-import { formatDate } from "@/components/painel/Painel";
+import { formatDate, speedFraction } from "@/components/painel/Painel";
 
 describe("painel rules", () => {
   it("converts GPS speed from m/s to km/h", () => {
@@ -17,5 +17,10 @@ describe("painel rules", () => {
   });
   it("writes the date like the design", () => {
     expect(formatDate(new Date(2026, 11, 5))).toBe("Sábado, 5 de dezembro");
+  });
+  it("fills the speed arc up to 180 km/h", () => {
+    expect(speedFraction(90)).toBe(0.5);
+    expect(speedFraction(250)).toBe(1);
+    expect(speedFraction(0)).toBe(0);
   });
 });

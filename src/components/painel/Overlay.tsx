@@ -5,7 +5,7 @@ export function Overlay({ title, onClose, children }: { title: string; onClose: 
   return (
     <div className="absolute inset-0 z-20 flex flex-col px-8 pt-6 pb-6" style={{ background: "var(--stage-gradient)" }}>
       <div className="mb-5 flex items-center justify-between">
-        <h2 className="text-[30px] font-extralight tracking-wide">{title}</h2>
+        <h2 className="font-display text-[26px] font-bold tracking-wider">{title}</h2>
         <button
           onClick={onClose}
           aria-label="Fechar"
@@ -21,13 +21,13 @@ export function Overlay({ title, onClose, children }: { title: string; onClose: 
 
 export function AppTile({ label, icon, fallback, onClick }: { label: string; icon?: string | undefined; fallback?: ReactNode; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="flex h-[112px] flex-col items-center justify-center gap-2 rounded-[24px] border border-line bg-surface px-2 active:bg-accent">
+    <button onClick={onClick} className="flex h-[112px] flex-col items-center justify-center gap-2 glass rounded-[24px] px-2 active:bg-accent">
       {icon ? (
         <img src={icon} alt="" className="h-12 w-12" />
       ) : (
         <span className="grid h-12 w-12 place-items-center rounded-2xl bg-muted text-silver">{fallback ?? label.slice(0, 1)}</span>
       )}
-      <span className="w-full truncate text-center text-[13px] font-light">{label}</span>
+      <span className="w-full truncate text-center text-[15px] font-semibold">{label}</span>
     </button>
   );
 }

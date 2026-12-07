@@ -53,12 +53,31 @@ public class LauncherPlugin extends Plugin {
             call.reject("missing_package");
             return;
         }
-        Intent intent = getContext().getPackageManager().getLaunchIntentForPackage(pkg);
+        Intent intent = findLaunchIntent(pkg);
         if (intent == null) {
             call.reject("not_installed");
             return;
         }
         start(call, intent, adjacent != null && adjacent);
+    }
+
+    /** Head units often hide launch intents; fall back to scanning launcher and leanback activities. */
+    private Intent findLaunchIntent(String pkg) {
+        PackageManager pm = getContext().getPackageManager();
+        Intent i = pm.getLaunchIntentForPackage(pkg);
+        if (i == null && Build.VERSION.SDK_INT >= 21) i = pm.getLeanbackLaunchIntentForPackage(pkg);
+        if (i != null) return i;
+        Intent main = new Intent(Intent.ACTION_MAIN);
+        main.addCategory(Intent.CATEGORY_LAUNCHER);
+        main.setPackage(pkg);
+        List<ResolveInfo> list = pm.queryIntentActivities(main, 0);
+        if (list == null || list.isEmpty()) return null;
+        ResolveInfo ri = list.get(0);
+        Intent out = new Intent(Intent.ACTION_MAIN);
+        out.addCategory(Intent.CATEGORY_LAUNCHER);
+        out.setComponent(new ComponentName(ri.activityInfo.packageName, ri.activityInfo.name));
+        out.addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        return out;
     }
 
     @PluginMethod
@@ -74,6 +93,18 @@ public class LauncherPlugin extends Plugin {
         try {
             getActivity().startActivity(intent);
         } catch (Exception e) {
+            if (tryAdjacent) {
+                // Some head units refuse split launches: retry full screen.
+                try {
+                    intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    getActivity().startActivity(intent);
+                    JSObject r = new JSObject();
+                    r.put("adjacent", false);
+                    call.resolve(r);
+                    return;
+                } catch (Exception ignored) {
+                }
+            }
             call.reject("launch_failed");
             return;
         }
@@ -100,7 +131,7 @@ public class LauncherPlugin extends Plugin {
     public void isInstalled(PluginCall call) {
         String pkg = call.getString("packageName", "");
         JSObject r = new JSObject();
-        r.put("installed", getContext().getPackageManager().getLaunchIntentForPackage(pkg) != null);
+        r.put("installed", findLaunchIntent(pkg) != null);
         call.resolve(r);
     }
 

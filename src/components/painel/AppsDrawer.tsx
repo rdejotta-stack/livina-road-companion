@@ -1,4 +1,4 @@
-import { Map, Music, Navigation, Radio, Settings as Gear, Youtube } from "lucide-react";
+import { Map, Music, Navigation, Phone, Radio, Settings as Gear, Youtube } from "lucide-react";
 import { Overlay, AppTile } from "./Overlay";
 import { useApps } from "./useApps";
 import type { Settings } from "@/lib/settings";
@@ -23,6 +23,7 @@ export function AppsDrawer({ settings, onLaunch, onSettings, onClose }: Props) {
         <AppTile label="Google Maps" icon={icon("com.google.android.apps.maps")} fallback={<Map {...s} />} onClick={() => onLaunch("com.google.android.apps.maps", "Google Maps")} />
         <AppTile label="Spotify" icon={icon("com.spotify.music")} fallback={<Music {...s} />} onClick={() => onLaunch("com.spotify.music", "Spotify")} />
         <AppTile label="YouTube" icon={icon("com.google.android.youtube")} fallback={<Youtube {...s} />} onClick={() => onLaunch("com.google.android.youtube", "YouTube")} />
+        <AppTile label="Telefone" fallback={<Phone {...s} />} onClick={() => onLaunch(settings.dock.phone, "Telefone")} />
         <AppTile label="Configurações" fallback={<Gear {...s} />} onClick={onSettings} />
       </div>
 

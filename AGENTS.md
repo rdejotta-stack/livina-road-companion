@@ -34,3 +34,6 @@ use the editor.
 - Native features live in android/.../LauncherPlugin.java ("Launcher" plugin); JS calls them only through src/lib/launcher.ts, which has browser fallbacks.
 - Panel is laid out on a fixed 1024x600 stage and scaled to the screen (Stage.tsx), so the look is identical on any head unit density.
 - Settings and trip data stay in device localStorage: single-device launcher, no account.
+- Look is the "Cockpit holográfico" design (deep black, cyan/blue glow, Orbitron display + Rajdhani body via bundled @fontsource); fonts stay bundled for offline use.
+- Car is a pre-rendered 3D-style image (src/assets/livina-xgear-3d.jpg) with CSS float/turn, not a WebGL model: no accurate free 3D model of the Livina X-Gear 2014 exists and the head unit GPU is weak.
+- LauncherPlugin.findLaunchIntent falls back to scanning LAUNCHER activities and the manifest declares QUERY_ALL_PACKAGES, because head units often hide launch intents (sideloaded APK, no Play review).
