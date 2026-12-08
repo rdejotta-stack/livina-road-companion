@@ -7,7 +7,7 @@ import { SettingsPanel } from "./SettingsPanel";
 import { useSettings } from "@/lib/settings";
 import { useGps } from "@/lib/trip";
 import { describeWeather, useWeather } from "@/lib/weather";
-import { getNowPlaying, isNative, mediaControl, openApp, openMediaPermission, type NowPlaying } from "@/lib/launcher";
+import { getNowPlaying, isNative, mediaControl, openApp, openMediaPermission, speak, type NowPlaying } from "@/lib/launcher";
 
 const MAX_KMH = 180;
 /** Fraction of the speed arc to light up. */
@@ -20,6 +20,15 @@ export function formatDate(d: Date) {
   const month = d.toLocaleDateString("pt-BR", { month: "long" });
   return `${wd.charAt(0).toUpperCase()}${wd.slice(1)}, ${d.getDate()} de ${month}`;
 }
+
+/** Greeting by hour: 5-11 bom dia, 12-17 boa tarde, otherwise boa noite. */
+export function greeting(d: Date, family = "Santos") {
+  const h = d.getHours();
+  const part = h >= 5 && h < 12 ? "Bom dia" : h >= 12 && h < 18 ? "Boa tarde" : "Boa noite";
+  return `${part}, família ${family}. Como vocês estão? Vamos começar?`;
+}
+
+let greeted = false;
 
 function useNow() {
   const [now, setNow] = useState<Date | null>(null);
@@ -60,6 +69,14 @@ export function Painel() {
   const [turn, setTurn] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Speak the greeting once each time the panel starts (car turned on).
+  useEffect(() => {
+    if (greeted) return;
+    greeted = true;
+    const t = setTimeout(() => void speak(greeting(new Date())), 1500);
+    return () => clearTimeout(t);
+  }, []);
 
   // Android Back / Home button closes any open screen (sent by MainActivity).
   useEffect(() => {

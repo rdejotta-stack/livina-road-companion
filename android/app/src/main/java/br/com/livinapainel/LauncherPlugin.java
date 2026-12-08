@@ -17,6 +17,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.speech.tts.TextToSpeech;
 import android.util.Base64;
 import android.view.KeyEvent;
 
@@ -42,6 +43,45 @@ public class LauncherPlugin extends Plugin {
 
     private String lastArtKey = null;
     private String lastArt = null;
+    private TextToSpeech tts = null;
+    private boolean ttsReady = false;
+    private String pendingSpeech = null;
+
+    // ---------- Voice greeting ----------
+
+    @PluginMethod
+    public void speak(PluginCall call) {
+        final String text = call.getString("text", "");
+        if (text == null || text.isEmpty()) { call.resolve(); return; }
+        if (tts != null && ttsReady) {
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "greet");
+        } else {
+            pendingSpeech = text;
+            if (tts == null) {
+                tts = new TextToSpeech(getContext(), status -> {
+                    if (status != TextToSpeech.SUCCESS) return;
+                    ttsReady = true;
+                    try {
+                        int r = tts.setLanguage(new Locale("pt", "BR"));
+                        if (r < 0) tts.setLanguage(Locale.getDefault());
+                        tts.setPitch(0.9f);
+                    } catch (Exception ignored) {
+                    }
+                    if (pendingSpeech != null) {
+                        tts.speak(pendingSpeech, TextToSpeech.QUEUE_FLUSH, null, "greet");
+                        pendingSpeech = null;
+                    }
+                });
+            }
+        }
+        call.resolve();
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        if (tts != null) { tts.shutdown(); tts = null; ttsReady = false; }
+        super.handleOnDestroy();
+    }
 
     // ---------- Opening apps ----------
 

@@ -20,6 +20,7 @@ interface LauncherPlugin {
   mediaControl(o: { action: "toggle" | "next" | "previous" }): Promise<void>;
   openMediaPermission(): Promise<void>;
   openHomeSettings(): Promise<void>;
+  speak(o: { text: string }): Promise<void>;
 }
 
 const Launcher = registerPlugin<LauncherPlugin>("Launcher");
@@ -90,3 +91,18 @@ export const openMediaPermission = () =>
   isNative() ? Launcher.openMediaPermission().catch(() => undefined) : Promise.resolve();
 export const openHomeSettings = () =>
   isNative() ? Launcher.openHomeSettings().catch(() => undefined) : Promise.resolve();
+
+/** Greeting spoken when the panel starts: native voice in the car, browser voice in preview. */
+export function speak(text: string) {
+  if (isNative()) return Launcher.speak({ text }).catch(() => undefined);
+  try {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "pt-BR";
+      window.speechSynthesis.speak(u);
+    }
+  } catch {
+    /* no voice available */
+  }
+  return Promise.resolve();
+}
