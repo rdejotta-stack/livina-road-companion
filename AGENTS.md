@@ -39,3 +39,4 @@ use the editor.
 - LauncherPlugin.findLaunchIntent falls back to scanning LAUNCHER activities and the manifest declares QUERY_ALL_PACKAGES, because head units often hide launch intents (sideloaded APK, no Play review).
 - Startup voice greeting uses Android TextToSpeech via Launcher.speak (WebView has no reliable speechSynthesis).
 - Split screen: Launcher.launchPair opens the map full screen, then the media app with LAUNCH_ADJACENT (CarPlay-style); on by default.
+- Center Stage absolutely and measure its viewport container with ResizeObserver, so the fixed canvas cannot expand a grid track and clip on narrow phone screens.
