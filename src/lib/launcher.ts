@@ -17,9 +17,10 @@ interface LauncherPlugin {
   listApps(): Promise<{ apps: InstalledApp[] }>;
   isInstalled(o: { packageName: string }): Promise<{ installed: boolean }>;
   getNowPlaying(): Promise<NowPlaying>;
-  mediaControl(o: { action: "toggle" | "next" | "previous" }): Promise<void>;
+  mediaControl(o: { action: "toggle" | "play" | "next" | "previous" }): Promise<void>;
   openMediaPermission(): Promise<void>;
   openHomeSettings(): Promise<void>;
+  launchPair(o: { primary: string; secondary: string }): Promise<{ adjacent: boolean }>;
   speak(o: { text: string }): Promise<void>;
 }
 
@@ -85,7 +86,7 @@ export async function getNowPlaying(): Promise<NowPlaying | null> {
   }
 }
 
-export const mediaControl = (action: "toggle" | "next" | "previous") =>
+export const mediaControl = (action: "toggle" | "play" | "next" | "previous") =>
   isNative() ? Launcher.mediaControl({ action }).catch(() => undefined) : Promise.resolve();
 export const openMediaPermission = () =>
   isNative() ? Launcher.openMediaPermission().catch(() => undefined) : Promise.resolve();
@@ -105,4 +106,15 @@ export function speak(text: string) {
     /* no voice available */
   }
   return Promise.resolve();
+}
+
+/** Map on one side, media on the other. */
+export async function openPair(primary: string, secondary: string): Promise<LaunchResult> {
+  if (!isNative()) return openApp(secondary, false);
+  try {
+    const r = await Launcher.launchPair({ primary, secondary });
+    return { ok: true, adjacent: r.adjacent };
+  } catch {
+    return { ok: false, reason: "Esses apps não estão instalados na central." };
+  }
 }

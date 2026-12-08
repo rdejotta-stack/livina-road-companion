@@ -4,10 +4,10 @@ import carImage from "@/assets/livina-xgear-3d.jpg";
 import { Stage } from "./Stage";
 import { AppsDrawer } from "./AppsDrawer";
 import { SettingsPanel } from "./SettingsPanel";
-import { useSettings } from "@/lib/settings";
+import { loadSettings, useSettings } from "@/lib/settings";
 import { useGps } from "@/lib/trip";
 import { describeWeather, useWeather } from "@/lib/weather";
-import { getNowPlaying, isNative, mediaControl, openApp, openMediaPermission, speak, type NowPlaying } from "@/lib/launcher";
+import { getNowPlaying, isNative, mediaControl, openApp, openMediaPermission, openPair, speak, type NowPlaying } from "@/lib/launcher";
 
 const MAX_KMH = 180;
 /** Fraction of the speed arc to light up. */
@@ -74,7 +74,11 @@ export function Painel() {
   useEffect(() => {
     if (greeted) return;
     greeted = true;
-    const t = setTimeout(() => void speak(greeting(new Date())), 1500);
+    const t = setTimeout(() => {
+      void speak(greeting(new Date()));
+      // Car turned on: resume the radio/last audio without leaving the panel.
+      if (loadSettings().radioOnStart) setTimeout(() => void mediaControl("play"), 6000);
+    }, 1500);
     return () => clearTimeout(t);
   }, []);
 
@@ -91,7 +95,17 @@ export function Painel() {
     toastTimer.current = setTimeout(() => setToast(null), 3500);
   }, []);
 
+  const NAV_APPS = ["com.waze", "com.google.android.apps.maps", settings.dock.nav];
   const launch = useCallback(
+    async (pkg: string) => {
+      if (!settings.splitScreen || pkg.startsWith("@")) return launchOne(pkg);
+      const r = NAV_APPS.includes(pkg) ? await openPair(pkg, settings.dock.music) : await openPair(settings.dock.nav, pkg);
+      if (!r.ok) notify(r.reason);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [settings.splitScreen, settings.dock.nav, settings.dock.music, notify],
+  );
+  const launchOne = useCallback(
     async (pkg: string) => {
       const r = await openApp(pkg, settings.splitScreen);
       if (!r.ok) notify(r.reason);
@@ -237,7 +251,7 @@ export function Painel() {
             <button
               onClick={() => {
                 update({ splitScreen: !settings.splitScreen });
-                notify(settings.splitScreen ? "Tela dividida desligada" : "Tela dividida ligada: o próximo app abre ao lado");
+                notify(settings.splitScreen ? "Tela dividida desligada" : "Tela dividida ligada: mapa de um lado, app do outro");
               }}
               aria-pressed={settings.splitScreen}
               className={`flex h-12 items-center gap-2 rounded-full px-5 text-[15px] font-semibold ${settings.splitScreen ? "bg-cyan text-navy" : "glass text-cyan"}`}

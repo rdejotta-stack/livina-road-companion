@@ -120,6 +120,37 @@ public class LauncherPlugin extends Plugin {
         return out;
     }
 
+    /** Map full screen first, then the media app beside it (CarPlay-style split). */
+    @PluginMethod
+    public void launchPair(final PluginCall call) {
+        String nav = call.getString("primary");
+        final String media = call.getString("secondary");
+        Intent n = nav == null ? null : findLaunchIntent(nav);
+        final Intent m = media == null ? null : findLaunchIntent(media);
+        if (n == null && m == null) { call.reject("not_installed"); return; }
+        if (n == null) { start(call, m, false); return; }
+        try {
+            n.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getActivity().startActivity(n);
+        } catch (Exception e) {
+            if (m != null) start(call, m, false); else call.reject("launch_failed");
+            return;
+        }
+        if (m == null) { JSObject r = new JSObject(); r.put("adjacent", false); call.resolve(r); return; }
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            m.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) m.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT);
+            try {
+                getContext().startActivity(m);
+            } catch (Exception e) {
+                try { m.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK); getContext().startActivity(m); } catch (Exception ignored) {}
+            }
+            JSObject r = new JSObject();
+            r.put("adjacent", true);
+            call.resolve(r);
+        }, 900);
+    }
+
     @PluginMethod
     public void openDialer(PluginCall call) {
         Boolean adjacent = call.getBoolean("adjacent", false);
@@ -298,12 +329,13 @@ public class LauncherPlugin extends Plugin {
                 MediaController.TransportControls t = c.getTransportControls();
                 PlaybackState st = c.getPlaybackState();
                 boolean playing = st != null && st.getState() == PlaybackState.STATE_PLAYING;
-                if ("next".equals(action)) t.skipToNext();
+                if ("play".equals(action)) t.play();
+                else if ("next".equals(action)) t.skipToNext();
                 else if ("previous".equals(action)) t.skipToPrevious();
                 else if (playing) t.pause();
                 else t.play();
             } else {
-                int code = "next".equals(action) ? KeyEvent.KEYCODE_MEDIA_NEXT
+                int code = "play".equals(action) ? KeyEvent.KEYCODE_MEDIA_PLAY : "next".equals(action) ? KeyEvent.KEYCODE_MEDIA_NEXT
                         : "previous".equals(action) ? KeyEvent.KEYCODE_MEDIA_PREVIOUS
                         : KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
                 AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);

@@ -7,6 +7,7 @@ export type Settings = {
   radio: string;
   carPhoto: string | null;
   splitScreen: boolean;
+  radioOnStart: boolean;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -18,7 +19,8 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   radio: "",
   carPhoto: null,
-  splitScreen: false,
+  splitScreen: true,
+  radioOnStart: true,
 };
 
 const KEY = "livina-painel:settings";
