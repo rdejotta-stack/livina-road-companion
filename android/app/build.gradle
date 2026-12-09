@@ -8,7 +8,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // CI gives each downloaded APK an increasing version for in-place updates.
-        versionCode (project.findProperty('apkVersionCode') ?: '1').toInteger()
+        versionCode Integer.parseInt((project.findProperty('apkVersionCode') ?: '1').toString())
         versionName project.findProperty('apkVersionName') ?: "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
