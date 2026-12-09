@@ -1,12 +1,15 @@
 package br.com.livinapainel;
 
 import android.content.ComponentName;
+import android.app.ActivityManager;
+import android.app.ActivityOptions;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.media.AudioManager;
 import android.media.MediaMetadata;
@@ -120,34 +123,74 @@ public class LauncherPlugin extends Plugin {
         return out;
     }
 
-    /** Map full screen first, then the media app beside it (CarPlay-style split). */
+    private boolean supportsTravelWindows() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false;
+        if (getActivity().isInMultiWindowMode()) return true;
+        int resource = getContext().getResources().getIdentifier("config_supportsMultiWindow", "bool", "android");
+        if (resource != 0) return getContext().getResources().getBoolean(resource);
+        ActivityManager manager = (ActivityManager) getContext().getSystemService(Context.ACTIVITY_SERVICE);
+        return manager != null && !manager.isLowRamDevice();
+    }
+
+    @PluginMethod
+    public void getTravelCapabilities(PluginCall call) {
+        boolean supported = supportsTravelWindows();
+        boolean split = Build.VERSION.SDK_INT >= 24 && getActivity().isInMultiWindowMode();
+        JSObject result = new JSObject();
+        result.put("native", true);
+        result.put("sdk", Build.VERSION.SDK_INT);
+        result.put("multiWindow", supported);
+        result.put("automatic", "requested".equals(TravelPolicy.launchStatus(Build.VERSION.SDK_INT, supported, split)));
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void launchTravelPair(final PluginCall call) {
+        launchTravelPairInternal(call, call.getString("left"), call.getString("right"));
+    }
+
+    /** Kept for older clients; no longer reports an unverified successful split. */
     @PluginMethod
     public void launchPair(final PluginCall call) {
-        String nav = call.getString("primary");
-        final String media = call.getString("secondary");
-        Intent n = nav == null ? null : findLaunchIntent(nav);
-        final Intent m = media == null ? null : findLaunchIntent(media);
-        if (n == null && m == null) { call.reject("not_installed"); return; }
-        if (n == null) { start(call, m, false); return; }
-        try {
-            n.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            getActivity().startActivity(n);
-        } catch (Exception e) {
-            if (m != null) start(call, m, false); else call.reject("launch_failed");
+        launchTravelPairInternal(call, call.getString("primary"), call.getString("secondary"));
+    }
+
+    private void launchTravelPairInternal(final PluginCall call, String left, String right) {
+        if (left == null || right == null || left.isEmpty() || right.isEmpty()) { call.reject("not_installed"); return; }
+        if (left.equals(right)) { call.reject("same_app"); return; }
+        final Intent first = findLaunchIntent(left);
+        final Intent second = findLaunchIntent(right);
+        if (first == null || second == null) { call.reject("not_installed"); return; }
+        boolean split = Build.VERSION.SDK_INT >= 24 && getActivity().isInMultiWindowMode();
+        final String status = TravelPolicy.launchStatus(Build.VERSION.SDK_INT, supportsTravelWindows(), split);
+        if (!"requested".equals(status)) {
+            JSObject result = new JSObject(); result.put("status", status); result.put("adjacent", false); call.resolve(result);
             return;
         }
-        if (m == null) { JSObject r = new JSObject(); r.put("adjacent", false); call.resolve(r); return; }
+        // Launch bounds are advisory only, not an embedding API or a forced split.
+        Rect display = new Rect(0, 0, getContext().getResources().getDisplayMetrics().widthPixels,
+                getContext().getResources().getDisplayMetrics().heightPixels);
+        final Rect rightBounds = new Rect(display.width() / 2, 0, display.width(), display.height());
+        try {
+            first.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ActivityOptions options = ActivityOptions.makeBasic();
+            options.setLaunchBounds(new Rect(0, 0, display.width() / 2, display.height()));
+            getActivity().startActivity(first, options.toBundle());
+        } catch (Exception e) {
+            call.reject("launch_failed"); return;
+        }
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            m.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) m.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT);
+            if (getActivity().isFinishing() || getActivity().isDestroyed()) { call.reject("launch_failed"); return; }
+            second.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT);
             try {
-                getContext().startActivity(m);
-            } catch (Exception e) {
-                try { m.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK); getContext().startActivity(m); } catch (Exception ignored) {}
-            }
-            JSObject r = new JSObject();
-            r.put("adjacent", true);
-            call.resolve(r);
+                ActivityOptions options = ActivityOptions.makeBasic();
+                options.setLaunchBounds(rightBounds);
+                getActivity().startActivity(second, options.toBundle());
+                JSObject result = new JSObject();
+                result.put("status", "requested");
+                result.put("adjacent", false); // Never claim that sending a flag proves split-screen.
+                call.resolve(result);
+            } catch (Exception e) { call.reject("launch_failed"); }
         }, 900);
     }
 

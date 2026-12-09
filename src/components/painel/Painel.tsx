@@ -7,7 +7,9 @@ import { SettingsPanel } from "./SettingsPanel";
 import { loadSettings, useSettings } from "@/lib/settings";
 import { useGps } from "@/lib/trip";
 import { describeWeather, useWeather } from "@/lib/weather";
-import { getNowPlaying, isNative, mediaControl, openApp, openMediaPermission, openPair, speak, type NowPlaying } from "@/lib/launcher";
+import { getNowPlaying, isNative, mediaControl, openApp, openMediaPermission, speak, type NowPlaying } from "@/lib/launcher";
+import { Button } from "@/components/ui/button";
+import { TravelMode } from "./TravelMode";
 
 const MAX_KMH = 180;
 /** Fraction of the speed arc to light up. */
@@ -65,7 +67,7 @@ export function Painel() {
   const gps = useGps();
   const weather = useWeather(gps.coords);
   const [np, setNp] = useNowPlaying();
-  const [view, setView] = useState<"home" | "apps" | "settings">("home");
+  const [view, setView] = useState<"home" | "apps" | "settings" | "travel">("home");
   const [turn, setTurn] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -95,24 +97,12 @@ export function Painel() {
     toastTimer.current = setTimeout(() => setToast(null), 3500);
   }, []);
 
-  const NAV_APPS = ["com.waze", "com.google.android.apps.maps", settings.dock.nav];
   const launch = useCallback(
     async (pkg: string) => {
-      if (!settings.splitScreen || pkg.startsWith("@")) return launchOne(pkg);
-      const r = NAV_APPS.includes(pkg) ? await openPair(pkg, settings.dock.music) : await openPair(settings.dock.nav, pkg);
+      const r = await openApp(pkg, false);
       if (!r.ok) notify(r.reason);
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [settings.splitScreen, settings.dock.nav, settings.dock.music, notify],
-  );
-  const launchOne = useCallback(
-    async (pkg: string) => {
-      const r = await openApp(pkg, settings.splitScreen);
-      if (!r.ok) notify(r.reason);
-      else if (settings.splitScreen && isNative() && !r.adjacent)
-        notify("Sua central não permitiu dividir a tela. O app abriu em tela cheia.");
-    },
-    [settings.splitScreen, notify],
+    [notify],
   );
 
   const time = now ? now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
@@ -147,6 +137,8 @@ export function Painel() {
   const lit = Math.max(6, arc * speedFraction(gps.speed));
 
   return (
+    <>
+    <div inert={view === "travel"} aria-hidden={view === "travel"}>
     <Stage>
       <div className="pointer-events-none absolute -right-[20%] -left-[20%] top-[56%] h-[380px] holo-floor" style={{ animation: "grid-move 4s linear infinite" }} />
       <div className="relative flex h-full flex-col">
@@ -205,7 +197,7 @@ export function Painel() {
                 src={settings.carPhoto ?? carImage}
                 alt="Nissan Livina X-Gear 2014 prata"
                 fetchPriority="high"
-                className="h-full w-full object-cover"
+                className="h-full w-full object-cover mix-blend-screen"
                 style={{ transform: turn % 360 === 180 ? "scaleX(-1)" : undefined, maskImage: "radial-gradient(ellipse 50% 50% at 50% 50%, #000 65%, transparent 100%)" }}
               />
             </button>
@@ -248,18 +240,14 @@ export function Painel() {
                 </button>
               </div>
             </div>
-            <button
-              onClick={() => {
-                update({ splitScreen: !settings.splitScreen });
-                notify(settings.splitScreen ? "Tela dividida desligada" : "Tela dividida ligada: mapa de um lado, app do outro");
-              }}
-              aria-pressed={settings.splitScreen}
-              className={`flex h-12 items-center gap-2 rounded-full px-5 text-[15px] font-semibold ${settings.splitScreen ? "bg-cyan text-navy" : "glass text-cyan"}`}
-              style={settings.splitScreen ? { boxShadow: "var(--glow)" } : undefined}
+            <Button
+              onClick={() => setView("travel")}
+              className="flex h-12 items-center gap-2 rounded-full bg-cyan px-5 text-[15px] font-semibold text-navy"
+              style={{ boxShadow: "var(--glow)" }}
             >
               <Columns2 className="h-[18px] w-[18px]" strokeWidth={1.8} />
-              Tela dividida
-            </button>
+              MODO VIAGEM
+            </Button>
           </div>
         </div>
 
@@ -291,5 +279,8 @@ export function Painel() {
         </div>
       )}
     </Stage>
+    </div>
+    {view === "travel" && <TravelMode nowPlaying={np} onClose={() => setView("home")} />}
+    </>
   );
 }

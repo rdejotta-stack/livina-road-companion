@@ -22,9 +22,30 @@ interface LauncherPlugin {
   openHomeSettings(): Promise<void>;
   launchPair(o: { primary: string; secondary: string }): Promise<{ adjacent: boolean }>;
   speak(o: { text: string }): Promise<void>;
+  getTravelCapabilities(): Promise<TravelCapabilities>;
+  launchTravelPair(o: { left: string; right: string }): Promise<TravelLaunch>;
 }
 
 const Launcher = registerPlugin<LauncherPlugin>("Launcher");
+
+export type TravelCapabilities = { native: boolean; sdk: number; multiWindow: boolean; automatic: boolean };
+export type TravelLaunch = { status: "requested" | "manual" | "unsupported" };
+
+export async function getTravelCapabilities(): Promise<TravelCapabilities> {
+  if (!isNative()) return { native: false, sdk: 0, multiWindow: false, automatic: false };
+  return Launcher.getTravelCapabilities();
+}
+
+export async function launchTravelPair(left: string, right: string): Promise<TravelLaunch> {
+  if (!isNative()) throw new Error("O uso simultâneo dos aplicativos está disponível no APK da central Android.");
+  try { return await Launcher.launchTravelPair({ left, right }); }
+  catch (error) {
+    const code = error instanceof Error ? error.message : "";
+    if (code.includes("not_installed")) throw new Error("Instale os dois aplicativos escolhidos na central.");
+    if (code.includes("same_app")) throw new Error("Escolha dois aplicativos diferentes.");
+    throw new Error("A central não permitiu abrir o par. Você pode abrir cada app separadamente.");
+  }
+}
 
 export const isNative = () => Capacitor.isNativePlatform();
 

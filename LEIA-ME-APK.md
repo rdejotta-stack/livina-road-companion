@@ -44,6 +44,22 @@ Se a pergunta não aparecer ou for cancelada: no painel, entre em **Configuraç�
 - A tela dividida continua dependendo de a central e os aplicativos permitirem multi-janela; o APK não consegue liberar uma função bloqueada pelo fabricante.
 - Em atualizações futuras, espere o ✓ verde, baixe novamente o APK em Releases e instale por cima. A versão automática recebe um número maior a cada execução. Dados e preferências permanecem quando a assinatura é a mesma.
 
+## MODO VIAGEM
+
+O botão **MODO VIAGEM** substitui o antigo botão Tela dividida, sem refazer a tela inicial. Abre uma área que ocupa toda a tela da central; Google Maps vem escolhido à esquerda e Spotify à direita. Use a seta de cada lado para escolher outro aplicativo instalado, o botão de duas setas para inverter e a casinha para voltar ao painel. As escolhas são salvas no aparelho.
+
+**Abrir aplicativo** abre o app Android real. **Abrir par** solicita ao Android os dois apps lado a lado. Não há mapas falsos, imagens de aplicativos ou iframes. O player usa a sessão de mídia Android: capa, faixa, artista e controles dependem do app fornecer esses dados e da permissão em **Música no painel**. Não é necessário conectar uma conta Spotify ao launcher.
+
+### Limitações reais da central
+
+- Uma WebView de aplicativo comum não pode hospedar as telas de Google Maps, Spotify ou YouTube de outros fabricantes. O modo prepara as escolhas e controles; quando os apps abrem, suas telas e o divisor pertencem ao Android, não ao launcher. Volte com Home para o painel.
+- Android 12L (API 32) ou superior permite solicitar divisão a partir de tela cheia. Android 7 a 12 exige entrar primeiro em **Recentes → Tela dividida**; o modo avisa e não finge que conseguiu dividir.
+- Fabricantes podem bloquear multi-janela, ignorar a posição solicitada ou limitar apps. Inverter troca a ordem e os limites solicitados, mas não força o sistema a respeitá-los. Dois apps externos não são garantidos em qualquer central, nem é possível manter o cabeçalho do launcher sobre ambos sem integração privilegiada do fabricante.
+- No navegador só é possível conferir a nova interface e escolher apps; a execução real é no APK. Não use vídeo nem altere configurações enquanto dirige.
+- A implementação usa apenas APIs públicas, sem root, permissões de acessibilidade ou serviços sobrepostos. Referência: https://developer.android.com/develop/ui/views/layout/support-multi-window-mode
+
+O GitHub continua executando testes, montando o painel offline, compilando o Android e publicando **Livina-Painel.apk** a cada atualização. A execução no GitHub e o comportamento dos apps na central precisam ser confirmados no aparelho.
+
 ## Nota sobre assinatura e atualizações
 
 O arquivo gerado automaticamente é um APK assinado para uso pessoal (**debug**), instalável diretamente e sem prazo de 90 dias para funcionar. Não é uma publicação na Play Store.
