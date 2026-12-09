@@ -12,7 +12,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "android": "vite build && cap sync android"
+    "android": "node scripts/prepare-android-web.mjs clean && vite build && node scripts/prepare-android-web.mjs && cap sync android"
   },
   "overrides": {
     "rolldown": "1.2.1",
