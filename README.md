@@ -1,5 +1,11 @@
 # Livina Road Companion
 
+## Baixar o aplicativo pronto
+
+O GitHub gera o **Livina-Painel.apk** automaticamente após atualizações na branch principal. Abra **Actions → Gerar APK Livina**, espere o ✓ verde e baixe **Releases → Latest → Assets → Livina-Painel.apk**. Também é possível iniciar em **Run workflow**.
+
+Não precisa de Android Studio para baixar ou instalar. Veja o passo a passo em [LEIA-ME-APK.md](LEIA-ME-APK.md), incluindo instalação por pendrive e a escolha única do painel como tela inicial padrão.
+
 Quero um app para o meu multimídia, uma launcher, mais ou menos igual esse do rotal.com.br, com a versão do meu carro, para poder colocar o Nissan Livina na frente do painelzinho do multimídia, com algumas opções igual a dele. Se no caso você fizer esse app em APK, fazer o código e eu usar o Android Studio pra transformar em APK e funcionar, mas tem que fazer ele direitinho, sem erros e bem funcional, porque eu uso GPS, uso rádio, gosto do Spotify, YouTube, tudo completinho. Também tem que ter a opção de dividir a tela, deixar o Waze na mesma tela, o Spotify, por exemplo, o Waze, YouTube, alguma coisa assim, pra mim poder ver.
 
 ## Locked

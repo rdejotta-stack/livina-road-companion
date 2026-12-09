@@ -40,3 +40,6 @@ use the editor.
 - Startup voice greeting uses Android TextToSpeech via Launcher.speak (WebView has no reliable speechSynthesis).
 - Split screen: Launcher.launchPair opens the map full screen, then the media app with LAUNCH_ADJACENT (CarPlay-style); on by default.
 - Center Stage absolutely and measure its viewport container with ResizeObserver, so the fixed canvas cannot expand a grid track and clip on narrow phone screens.
+- GitHub Actions builds the offline Capacitor assets and signed debug APK on default-branch pushes and manual runs, publishing a direct APK release; keep CI version codes increasing so updates install in place.
+- CI signing uses a private cached Android debug keystore, optionally overridden by ANDROID_DEBUG_KEYSTORE_BASE64; never commit or publish signing keys because they permit impersonating updates.
+- Request the Android Home role once on first resume, with the system Home settings fallback on older devices; Android requires user consent rather than silently replacing the launcher.

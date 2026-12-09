@@ -1,7 +1,11 @@
 package br.com.livinapainel;
 
 import android.content.Intent;
+import android.app.role.RoleManager;
+import android.content.Context;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.WindowManager;
 
 import androidx.core.view.WindowCompat;
@@ -25,6 +29,33 @@ public class MainActivity extends BridgeActivity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) hideSystemBars();
+    }
+
+    /** Android requires the owner's consent: an APK cannot set itself as Home. */
+    @Override
+    public void onResume() {
+        super.onResume();
+        android.content.SharedPreferences prefs = getSharedPreferences("launcher_setup", MODE_PRIVATE);
+        if (prefs.getBoolean("home_prompt_shown", false)) return;
+        prefs.edit().putBoolean("home_prompt_shown", true).apply();
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                RoleManager roles = (RoleManager) getSystemService(Context.ROLE_SERVICE);
+                if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                    if (!roles.isRoleHeld(RoleManager.ROLE_HOME)) {
+                        startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_HOME), 101);
+                    }
+                    return;
+                }
+            }
+            Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+            android.content.pm.ResolveInfo current = getPackageManager().resolveActivity(home, 0);
+            if (current != null && current.activityInfo != null
+                    && getPackageName().equals(current.activityInfo.packageName)) return;
+            startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
+        } catch (Exception ignored) {
+            // Manufacturer may block this screen; the panel's Settings keeps a manual shortcut.
+        }
     }
 
     private void hideSystemBars() {
