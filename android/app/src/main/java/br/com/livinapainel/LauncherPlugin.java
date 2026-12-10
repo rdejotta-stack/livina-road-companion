@@ -5,6 +5,14 @@ import android.app.ActivityManager;
 import android.app.ActivityOptions;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
+import android.database.Cursor;
+import android.provider.ContactsContract;
+import android.speech.SpeechRecognizer;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.os.Bundle;
+import android.media.ToneGenerator;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
@@ -31,7 +39,10 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
 import java.io.ByteArrayOutputStream;
 import java.text.Collator;
@@ -41,7 +52,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-@CapacitorPlugin(name = "Launcher")
+@CapacitorPlugin(name = "Launcher", permissions = {
+    @Permission(alias = "microphone", strings = { android.Manifest.permission.RECORD_AUDIO }),
+    @Permission(alias = "contacts", strings = { android.Manifest.permission.READ_CONTACTS })
+})
 public class LauncherPlugin extends Plugin {
 
     private String lastArtKey = null;
@@ -49,14 +63,131 @@ public class LauncherPlugin extends Plugin {
     private TextToSpeech tts = null;
     private boolean ttsReady = false;
     private String pendingSpeech = null;
+    private float voicePitch = 0.9f;
+    private SpeechRecognizer recognizer = null;
+    private boolean voiceWanted = false;
+    private boolean voiceForeground = true;
+    private int voiceErrors = 0;
+    private final Handler voiceHandler = new Handler(Looper.getMainLooper());
+    private final Runnable listenAgain = () -> listen();
+
+    @PluginMethod
+    public void openNavigation(PluginCall call) {
+        String url = call.getString("url", "");
+        String pkg = call.getString("packageName", "com.waze");
+        if (!(url.startsWith("https://waze.com/ul?") || url.startsWith("https://www.google.com/maps/dir/?"))) { call.reject("invalid_destination"); return; }
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(pkg);
+        start(call, intent, false);
+    }
+
+    @PluginMethod
+    public void beep(PluginCall call) {
+        try {
+            final ToneGenerator tone = new ToneGenerator(AudioManager.STREAM_NOTIFICATION, 65);
+            tone.startTone(ToneGenerator.TONE_PROP_BEEP, 250);
+            new Handler(Looper.getMainLooper()).postDelayed(tone::release, 500);
+            call.resolve();
+        } catch (Exception e) { call.reject("audio_unavailable"); }
+    }
+
+    @PluginMethod
+    public void dialContact(PluginCall call) {
+        if (getPermissionState("contacts") != PermissionState.GRANTED) { requestPermissionForAlias("contacts", call, "contactsGranted"); return; }
+        contactsGranted(call);
+    }
+
+    @PermissionCallback
+    private void contactsGranted(PluginCall call) {
+        if (getPermissionState("contacts") != PermissionState.GRANTED) { call.reject("contacts_denied"); return; }
+        String name = call.getString("name", "").trim();
+        if (name.isEmpty()) { call.reject("contact_missing"); return; }
+        Set<String> numbers = new HashSet<>();
+        try (Cursor cursor = getContext().getContentResolver().query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            new String[] { ContactsContract.CommonDataKinds.Phone.NUMBER },
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " LIKE ?", new String[] { "%" + name + "%" }, null)) {
+            if (cursor != null) while (cursor.moveToNext()) {
+                String number = cursor.getString(0);
+                if (number != null) numbers.add(number.replaceAll("[^+0-9]", ""));
+            }
+        } catch (Exception e) { call.reject("contacts_unavailable"); return; }
+        if (numbers.size() != 1) { call.reject(numbers.isEmpty() ? "contact_missing" : "contact_ambiguous"); return; }
+        start(call, new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", numbers.iterator().next(), null)), false);
+    }
+
+    @PluginMethod
+    public void startVoice(PluginCall call) {
+        if (getPermissionState("microphone") != PermissionState.GRANTED) { requestPermissionForAlias("microphone", call, "microphoneGranted"); return; }
+        microphoneGranted(call);
+    }
+
+    @PermissionCallback
+    private void microphoneGranted(PluginCall call) {
+        if (getPermissionState("microphone") != PermissionState.GRANTED) { call.reject("microphone_denied"); return; }
+        getActivity().runOnUiThread(() -> {
+            if (!SpeechRecognizer.isRecognitionAvailable(getContext())) { call.reject("voice_unavailable"); return; }
+            voiceWanted = true; voiceErrors = 0;
+            if (recognizer == null) {
+                recognizer = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext())
+                    ? SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext()) : SpeechRecognizer.createSpeechRecognizer(getContext());
+                recognizer.setRecognitionListener(new RecognitionListener() {
+                    public void onReadyForSpeech(Bundle b) { voiceStatus(true, ""); }
+                    public void onBeginningOfSpeech() {}
+                    public void onRmsChanged(float rms) {}
+                    public void onBufferReceived(byte[] b) {}
+                    public void onEndOfSpeech() { voiceStatus(false, ""); }
+                    public void onError(int error) {
+                        voiceStatus(false, "");
+                        if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS || (++voiceErrors >= 5 && error != SpeechRecognizer.ERROR_NO_MATCH && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) {
+                            voiceWanted = false; voiceStatus(false, "Reconhecimento indisponível. Confira o serviço de voz da central."); return;
+                        }
+                        restartVoice();
+                    }
+                    public void onResults(Bundle b) {
+                        voiceErrors = 0;
+                        ArrayList<String> words = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                        if (words != null && !words.isEmpty()) { JSObject event = new JSObject(); event.put("text", words.get(0)); notifyListeners("voiceResult", event); }
+                        restartVoice();
+                    }
+                    public void onPartialResults(Bundle b) {}
+                    public void onEvent(int type, Bundle b) {}
+                });
+            }
+            listen(); call.resolve();
+        });
+    }
+
+    private void voiceStatus(boolean listening, String error) {
+        JSObject event = new JSObject(); event.put("listening", listening); event.put("error", error); notifyListeners("voiceStatus", event);
+    }
+    private void restartVoice() { voiceHandler.removeCallbacks(listenAgain); if (voiceWanted && voiceForeground) voiceHandler.postDelayed(listenAgain, 1200); }
+    private void listen() {
+        if (!voiceWanted || !voiceForeground || recognizer == null) return;
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR");
+        intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+        try { recognizer.startListening(intent); } catch (Exception e) { voiceWanted = false; voiceStatus(false, "Voz indisponível nesta central."); }
+    }
+    @PluginMethod
+    public void stopVoice(PluginCall call) {
+        voiceWanted = false; voiceHandler.removeCallbacks(listenAgain);
+        getActivity().runOnUiThread(() -> { if (recognizer != null) recognizer.cancel(); voiceStatus(false, ""); call.resolve(); });
+    }
+    @Override protected void handleOnPause() {
+        voiceForeground = false; voiceHandler.removeCallbacks(listenAgain);
+        if (recognizer != null) recognizer.cancel(); super.handleOnPause();
+    }
+    @Override protected void handleOnResume() { super.handleOnResume(); voiceForeground = true; restartVoice(); }
 
     // ---------- Voice greeting ----------
 
     @PluginMethod
     public void speak(PluginCall call) {
         final String text = call.getString("text", "");
+        voicePitch = "natural".equals(call.getString("voice", "grave")) ? 1f : 0.9f;
         if (text == null || text.isEmpty()) { call.resolve(); return; }
         if (tts != null && ttsReady) {
+            tts.setPitch(voicePitch);
             tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "greet");
         } else {
             pendingSpeech = text;
@@ -67,7 +198,7 @@ public class LauncherPlugin extends Plugin {
                     try {
                         int r = tts.setLanguage(new Locale("pt", "BR"));
                         if (r < 0) tts.setLanguage(Locale.getDefault());
-                        tts.setPitch(0.9f);
+                        tts.setPitch(voicePitch);
                     } catch (Exception ignored) {
                     }
                     if (pendingSpeech != null) {
@@ -82,6 +213,8 @@ public class LauncherPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        voiceWanted = false; voiceHandler.removeCallbacksAndMessages(null);
+        if (recognizer != null) { recognizer.destroy(); recognizer = null; }
         if (tts != null) { tts.shutdown(); tts = null; ttsReady = false; }
         super.handleOnDestroy();
     }

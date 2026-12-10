@@ -50,6 +50,7 @@
   --color-navy: var(--navy);
   --color-line: var(--line);
   --color-surface: var(--surface);
+  --color-warning: var(--warning);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -96,6 +97,10 @@
   --radius: 2rem;
   --navy: oklch(0.13 0.02 250);
   --cyan: oklch(0.85 0.15 205);
+  --warning: oklch(0.78 0.18 65);
+  --sport-red: oklch(0.72 0.22 25);
+  --sport-purple: oklch(0.76 0.19 305);
+  --sport-gold: oklch(0.86 0.16 88);
   --blue: oklch(0.58 0.22 264);
   --glow: 0 0 24px oklch(0.85 0.15 205 / 60%);
   --silver: oklch(0.96 0.02 220);
@@ -210,3 +215,31 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--navy);
 @media (max-width: 600px) { .travel-header { gap: 6px; padding: 8px; } .travel-icon { width: 40px; height: 40px; } .travel-open { padding: 0 10px; font-size: 12px; } .travel-app-symbol { width: 52px; height: 52px; } .travel-player { padding: 12px 8px; } .travel-art { width: 36px; height: 36px; } .travel-status { font-size: 14px; } }
 @media (max-height: 450px) { .travel-header { padding: 8px 12px; } .travel-pane > div:first-child { padding: 8px 12px; } .travel-app-symbol { display: none; } .travel-player { padding: 8px 12px; } .travel-art { width: 32px; height: 32px; } .travel-pane > div:nth-child(2) { gap: 8px; padding: 8px; } }
 @media (prefers-reduced-motion: reduce) { .travel-mode { animation: none; } }
+
+[data-highlight] { --highlight: oklch(0.85 0.15 205); --cyan: var(--highlight); --line: color-mix(in oklch, var(--cyan) 28%, transparent); --glow: 0 0 24px color-mix(in oklch, var(--cyan) 60%, transparent); }
+[data-highlight="red"] { --highlight: var(--sport-red); }
+[data-highlight="purple"] { --highlight: var(--sport-purple); }
+[data-highlight="gold"] { --highlight: var(--sport-gold); }
+[data-night="true"] { --cyan: color-mix(in oklch, var(--highlight) 70%, var(--navy)); --foreground: var(--silver); --stage-gradient: radial-gradient(ellipse at 50% 55%, oklch(0.16 0.025 240), oklch(0.08 0.01 250) 65%); }
+.speed-gauge { --speed-color: var(--cyan); color: var(--speed-color); }
+.speed-gauge[data-speed="warning"] { --speed-color: var(--warning); }
+.speed-gauge[data-speed="danger"] { --speed-color: var(--destructive); }
+.color-swatch { display: inline-block; width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; }
+.swatch-cyan { background: oklch(0.85 0.15 205); }
+.swatch-red { background: var(--sport-red); }
+.swatch-purple { background: var(--sport-purple); }
+.swatch-gold { background: var(--sport-gold); }
+.car-reflection { pointer-events: none; filter: brightness(1.5); opacity: .32; animation: car-scan 7s linear infinite; }
+.car-reflection.car-starting { opacity: .7; filter: brightness(2); }
+@keyframes car-scan { from { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); } to { clip-path: polygon(100% 0, 115% 0, 115% 100%, 100% 100%); } }
+.startup-sequence { background: var(--stage-gradient); animation: startup-fade 3s ease-in-out forwards; }
+.startup-logo { text-shadow: var(--glow); animation: assemble-logo 1.2s ease-out both; }
+.startup-light { box-shadow: var(--glow); transform-origin: center; animation: light-start 2.5s ease-out both; }
+@keyframes startup-fade { 0%,45% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes assemble-logo { from { opacity: 0; transform: translateY(25px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes light-start { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.voice-listening { filter: drop-shadow(0 0 4px var(--cyan)); }
+.driving .parked-detail { display: none; }
+.driving .home-dock > button { height: 86px; width: 118px; font-size: 18px; }
+.driving .quick-destinations > button { height: 56px; width: 176px; font-size: 20px; }
+@media (prefers-reduced-motion: reduce) { .car-reflection, .startup-logo, .startup-light { animation: none; } .startup-sequence { animation: none; opacity: .9; } }

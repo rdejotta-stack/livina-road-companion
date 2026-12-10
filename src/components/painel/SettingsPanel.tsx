@@ -5,6 +5,7 @@ import { useApps } from "./useApps";
 import { KNOWN_APPS, openHomeSettings, openMediaPermission, isNative, type InstalledApp } from "@/lib/launcher";
 import { resetTrip } from "@/lib/trip";
 import type { DockSlot, Settings } from "@/lib/settings";
+import { PersonalSettings } from "./PersonalSettings";
 
 type Target = { kind: "dock"; slot: DockSlot } | { kind: "radio" };
 const SLOT_LABEL: Record<DockSlot, string> = { nav: "Navegação", music: "Música", video: "YouTube", phone: "Telefone" };
@@ -34,10 +35,13 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 export function SettingsPanel({ settings, update, onClose, notify }: { settings: Settings; update: (p: Partial<Settings>) => void; onClose: () => void; notify: (m: string) => void }) {
   const [target, setTarget] = useState<Target | null>(null);
+  const [personal, setPersonal] = useState(false);
   const { apps } = useApps(true);
   const file = useRef<HTMLInputElement>(null);
   const all: InstalledApp[] = [...KNOWN_APPS.filter((k) => !apps?.some((a) => a.packageName === k.packageName)), ...(apps ?? [])];
   const nameOf = (pkg: string) => all.find((a) => a.packageName === pkg)?.label ?? pkg;
+
+  if (personal) return <PersonalSettings settings={settings} update={update} onClose={() => setPersonal(false)} />;
 
   if (target) {
     const current = target.kind === "radio" ? settings.radio : settings.dock[target.slot];
@@ -83,6 +87,9 @@ export function SettingsPanel({ settings, update, onClose, notify }: { settings:
     <Overlay title="Configurações" onClose={onClose}>
       <div className="grid grid-cols-2 gap-x-10">
         <div>
+          <Section title="Minha Livina">
+            <Row label="Perfil, destinos e preferências" action="Ajustar" onClick={() => setPersonal(true)} />
+          </Section>
           <Section title="Atalhos do dock">
             {(Object.keys(SLOT_LABEL) as DockSlot[]).map((slot) => (
               <Row key={slot} label={SLOT_LABEL[slot]} value={nameOf(settings.dock[slot])} action="Trocar" onClick={() => setTarget({ kind: "dock", slot })} />

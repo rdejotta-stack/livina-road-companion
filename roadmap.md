@@ -1,4 +1,13 @@
 # APK pelo GitHub
+- [x] 1. Remover fundo opaco da imagem do carro e verificar transparência real.
+- [x] 2–3. Destinos rápidos configuráveis e animação de partida de 3 segundos.
+- [x] 4. Comandos de voz no Android, com permissão e limitações explícitas.
+- [x] 5–8. Noite por pôr do sol, alerta de velocidade, reflexos e quatro cores.
+- [x] 9–10. Diário persistente e lembretes de manutenção.
+- [x] 11. Previsão regional estimada para destinos com coordenadas, sem prometer acesso à rota dos apps.
+- [x] 12–13. Controles ampliados em movimento e ajustes simples.
+- [x] Verificar fluxos web, testes e preservar configuração de geração offline do APK.
+- [ ] Confirmar voz, bip, GPS nativo e recorte na KX3 KRC4150 — depende do novo APK instalado no aparelho.
 - [x] Adicionar MODO VIAGEM separado, seleção/inversão de apps e player real.
 - [x] Integrar abertura nativa com diagnóstico honesto de multi-janela.
 - [x] Remover faixa atrás do carro sem mudar o painel e validar testes/fluxo.

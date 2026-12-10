@@ -35,7 +35,7 @@ use the editor.
 - Panel is laid out on a fixed 1024x600 stage and scaled to the screen (Stage.tsx), so the look is identical on any head unit density.
 - Settings and trip data stay in device localStorage: single-device launcher, no account.
 - Look is the "Cockpit holográfico" design (deep black, cyan/blue glow, Orbitron display + Rajdhani body via bundled @fontsource); fonts stay bundled for offline use.
-- Car is a pre-rendered 3D-style image (src/assets/livina-xgear-3d.jpg) with CSS float/turn, not a WebGL model: no accurate free 3D model of the Livina X-Gear 2014 exists and the head unit GPU is weak.
+- Car uses a bundled, alpha-transparent PNG cutout with CSS float/turn/reflection, not blend-mode background removal or WebGL: opaque JPEG backgrounds survive some head-unit compositors and the GPU is weak.
 - LauncherPlugin.findLaunchIntent falls back to scanning LAUNCHER activities and the manifest declares QUERY_ALL_PACKAGES, because head units often hide launch intents (sideloaded APK, no Play review).
 - Startup voice greeting uses Android TextToSpeech via Launcher.speak (WebView has no reliable speechSynthesis).
 - TravelMode is a separate full-viewport view; home shortcuts launch single apps, so the original cockpit remains unchanged.
@@ -46,3 +46,7 @@ use the editor.
 - GitHub Actions builds the offline Capacitor assets and signed debug APK on default-branch pushes and manual runs, publishing a direct APK release; keep CI version codes increasing so updates install in place.
 - CI signing uses a private cached Android debug keystore, optionally overridden by ANDROID_DEBUG_KEYSTORE_BASE64; never commit or publish signing keys because they permit impersonating updates.
 - Request the Android Home role once on first resume, with the system Home settings fallback on older devices; Android requires user consent rather than silently replacing the launcher.
+- Personal cockpit preferences extend legacy device settings and preserve favorites; diary snapshots have independent local storage so app updates and interrupted trips survive without an account.
+- Night mode uses SunCalc solar altitude with GPS and an explicit clock fallback without GPS; weather samples an estimated corridor to coordinates, never claiming access to third-party navigation routes.
+- Voice uses the Launcher plugin and explicit microphone consent only while the activity is foreground; contact commands open the Android dialer only for a unique contact number, never silently place calls.
+- Driving enlargement and optional startup overlays preserve the parked cockpit and separate TravelMode; shared behavioral rules live in cockpit.ts and journey accumulation in diary.ts for direct tests.

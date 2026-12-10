@@ -1,4 +1,4 @@
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 
 export type InstalledApp = { packageName: string; label: string; icon?: string };
 export type NowPlaying = {
@@ -21,7 +21,14 @@ interface LauncherPlugin {
   openMediaPermission(): Promise<void>;
   openHomeSettings(): Promise<void>;
   launchPair(o: { primary: string; secondary: string }): Promise<{ adjacent: boolean }>;
-  speak(o: { text: string }): Promise<void>;
+  speak(o: { text: string; voice: string }): Promise<void>;
+  openNavigation(o: { url: string; packageName: string }): Promise<{ adjacent: boolean }>;
+  beep(): Promise<void>;
+  dialContact(o: { name: string }): Promise<void>;
+  startVoice(): Promise<void>;
+  stopVoice(): Promise<void>;
+  addListener(event: "voiceResult", listener: (data: { text: string }) => void): Promise<PluginListenerHandle>;
+  addListener(event: "voiceStatus", listener: (data: { listening: boolean; error: string }) => void): Promise<PluginListenerHandle>;
   getTravelCapabilities(): Promise<TravelCapabilities>;
   launchTravelPair(o: { left: string; right: string }): Promise<TravelLaunch>;
 }
@@ -115,18 +122,39 @@ export const openHomeSettings = () =>
   isNative() ? Launcher.openHomeSettings().catch(() => undefined) : Promise.resolve();
 
 /** Greeting spoken when the panel starts: native voice in the car, browser voice in preview. */
-export function speak(text: string) {
-  if (isNative()) return Launcher.speak({ text }).catch(() => undefined);
+export function speak(text: string, voice = "grave") {
+  if (isNative()) return Launcher.speak({ text, voice }).catch(() => undefined);
   try {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       const u = new SpeechSynthesisUtterance(text);
       u.lang = "pt-BR";
+      u.pitch = voice === "grave" ? 0.9 : 1;
       window.speechSynthesis.speak(u);
     }
   } catch {
     /* no voice available */
   }
   return Promise.resolve();
+}
+
+export async function navigateTo(url: string, packageName: string) {
+  if (!isNative()) { window.open(url, "_blank", "noopener"); return; }
+  try { await Launcher.openNavigation({ url, packageName }); } catch { throw new Error("Não foi possível abrir o mapa. Confira se o app escolhido está instalado."); }
+}
+export async function dialContact(name: string) {
+  if (!isNative()) throw new Error("Contatos disponíveis no APK da central.");
+  try { await Launcher.dialContact({ name }); } catch (error) {
+    const reason = error instanceof Error ? error.message : "";
+    throw new Error(reason.includes("ambiguous") ? "Há mais de um número. Diga o nome completo do contato." : reason.includes("denied") ? "Permita acesso aos contatos para usar esse comando." : "Contato não encontrado na central. Sincronize os contatos do telefone.");
+  }
+}
+export const alertBeep = () => isNative() ? Launcher.beep().catch(() => undefined) : Promise.resolve();
+export async function listenVoice(onText: (text: string) => void, onStatus: (listening: boolean, error: string) => void) {
+  if (!isNative()) throw new Error("Ok Livina disponível no APK, com microfone autorizado.");
+  const result = await Launcher.addListener("voiceResult", (event) => onText(event.text));
+  const status = await Launcher.addListener("voiceStatus", (event) => onStatus(event.listening, event.error));
+  try { await Launcher.startVoice(); } catch { await result.remove(); await status.remove(); throw new Error("Permita o microfone e confira se a central tem reconhecimento de voz instalado."); }
+  return () => { void Launcher.stopVoice(); void result.remove(); void status.remove(); };
 }
 
 /** Map on one side, media on the other. */

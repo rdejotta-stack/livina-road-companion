@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bluetooth, Cloud, CloudFog, CloudLightning, CloudRain, Columns2, LayoutGrid, MapPin, Music, Navigation, Pause, Play, Radio, SkipBack, SkipForward, Sun, Wifi, Youtube } from "lucide-react";
-import carImage from "@/assets/livina-xgear-3d.jpg";
+import { Bluetooth, Cloud, CloudFog, CloudLightning, CloudRain, Columns2, LayoutGrid, MapPin, Music, Navigation, Pause, Play, Radio, SkipBack, SkipForward, Sun, Wifi, Youtube, Home, BriefcaseBusiness, GraduationCap, Mic, NotebookPen, Settings as SettingsIcon } from "lucide-react";
+import carImage from "@/assets/livina-cutout.png";
 import { Stage } from "./Stage";
 import { AppsDrawer } from "./AppsDrawer";
 import { SettingsPanel } from "./SettingsPanel";
@@ -10,6 +10,9 @@ import { describeWeather, useWeather } from "@/lib/weather";
 import { getNowPlaying, isNative, mediaControl, openApp, openMediaPermission, speak, type NowPlaying } from "@/lib/launcher";
 import { Button } from "@/components/ui/button";
 import { TravelMode } from "./TravelMode";
+import { PersonalSettings } from "./PersonalSettings";
+import { useCockpit } from "./useCockpit";
+import { DESTINATIONS } from "@/lib/cockpit";
 
 const MAX_KMH = 180;
 /** Fraction of the speed arc to light up. */
@@ -67,21 +70,24 @@ export function Painel() {
   const gps = useGps();
   const weather = useWeather(gps.coords);
   const [np, setNp] = useNowPlaying();
-  const [view, setView] = useState<"home" | "apps" | "settings" | "travel">("home");
+  const [view, setView] = useState<"home" | "apps" | "settings" | "travel" | "destinations" | "diary">("home");
+  const [starting, setStarting] = useState(true);
   const [turn, setTurn] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Speak the greeting once each time the panel starts (car turned on).
   useEffect(() => {
-    if (greeted) return;
+    const startup = setTimeout(() => setStarting(false), 3000);
+    if (greeted) return () => clearTimeout(startup);
     greeted = true;
     const t = setTimeout(() => {
-      void speak(greeting(new Date()));
+      const saved = loadSettings();
+      void speak(greeting(new Date(), saved.family.trim() || "Santos"), saved.voice);
       // Car turned on: resume the radio/last audio without leaving the panel.
       if (loadSettings().radioOnStart) setTimeout(() => void mediaControl("play"), 6000);
     }, 1500);
-    return () => clearTimeout(t);
+    return () => { clearTimeout(t); clearTimeout(startup); };
   }, []);
 
   // Android Back / Home button closes any open screen (sent by MainActivity).
@@ -96,6 +102,11 @@ export function Painel() {
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), 3500);
   }, []);
+  const cockpit = useCockpit(settings, gps, now, notify, () => setView("destinations"));
+  useEffect(() => {
+    if (cockpit.moving && view !== "home" && view !== "travel") setView("home");
+  }, [cockpit.moving, view]);
+  const openSettings = () => cockpit.moving ? notify("Ajustes disponíveis com o carro parado") : setView("settings");
 
   const launch = useCallback(
     async (pkg: string) => {
@@ -138,7 +149,7 @@ export function Painel() {
 
   return (
     <>
-    <div inert={view === "travel"} aria-hidden={view === "travel"}>
+    <div data-highlight={settings.highlight} data-night={cockpit.night} className={cockpit.moving ? "cockpit driving" : "cockpit"} inert={view === "travel"} aria-hidden={view === "travel"}>
     <Stage>
       <div className="pointer-events-none absolute -right-[20%] -left-[20%] top-[56%] h-[380px] holo-floor" style={{ animation: "grid-move 4s linear infinite" }} />
       <div className="relative flex h-full flex-col">
@@ -146,26 +157,29 @@ export function Painel() {
         <div className="flex h-14 items-center justify-between px-8 text-mist">
           <div className="flex items-baseline gap-4">
             <span className="font-display text-[22px] font-bold text-foreground">{time}</span>
-            <span className="text-[16px] font-semibold">{shortDate}</span>
+            <span className="parked-detail text-[16px] font-semibold">{shortDate}</span>
             <span className="flex items-center gap-1 text-[16px] font-semibold text-cyan">
               <WIcon className="h-4 w-4 self-center" strokeWidth={1.8} />
               {weather ? `${weather.temp}°C` : "--°C"}
             </span>
           </div>
-          <div className="flex gap-5 text-cyan">
+          <div className="flex items-center gap-5 text-cyan">
             <Bluetooth className="h-5 w-5" strokeWidth={1.8} />
             <Wifi className="h-5 w-5" strokeWidth={1.8} />
             <Navigation className={`h-5 w-5 ${gps.state === "denied" ? "opacity-30" : ""}`} strokeWidth={1.8} />
+            <Button variant="ghost" size="icon" title={cockpit.listening ? "Ok Livina ouvindo" : "Ajustar voz"} aria-label="Ajustar voz" onClick={openSettings}><Mic className={cockpit.listening ? "voice-listening" : "opacity-50"} /></Button>
+            <Button variant="ghost" size="icon" className="parked-detail" title="Diário de viagens" aria-label="Diário de viagens" onClick={() => setView("diary")}><NotebookPen /></Button>
+            <Button variant="ghost" size="icon" title="Configurações" aria-label="Configurações" onClick={openSettings}><SettingsIcon /></Button>
           </div>
         </div>
 
         <div className="grid min-h-0 flex-1 grid-cols-[210px_1fr_270px] items-center gap-5 px-8">
           {/* Left: holographic speedometer */}
           <div className="flex flex-col items-center">
-            <div className="relative h-[196px] w-[196px]">
+            <div data-speed={cockpit.alert} className="speed-gauge relative h-[196px] w-[196px]">
               <svg viewBox="0 0 196 196" className="absolute inset-0">
                 <circle cx="98" cy="98" r="82" fill="none" stroke="var(--cyan)" strokeOpacity="0.14" strokeWidth="10" strokeDasharray={`${arc} ${C}`} transform="rotate(135 98 98)" strokeLinecap="round" />
-                <circle cx="98" cy="98" r="82" fill="none" stroke="var(--cyan)" strokeWidth="10" strokeDasharray={`${lit} ${C}`} transform="rotate(135 98 98)" strokeLinecap="round" style={{ filter: "drop-shadow(0 0 6px var(--cyan))", transition: "stroke-dasharray .6s" }} />
+                <circle cx="98" cy="98" r="82" fill="none" stroke="var(--speed-color)" strokeWidth="10" strokeDasharray={`${lit} ${C}`} transform="rotate(135 98 98)" strokeLinecap="round" style={{ filter: "drop-shadow(0 0 6px var(--speed-color))", transition: "stroke-dasharray .6s" }} />
                 <circle cx="98" cy="98" r="67" fill="none" stroke="var(--blue)" strokeOpacity="0.4" strokeDasharray="2 6" />
               </svg>
               <div className="absolute inset-0 grid place-items-center text-center">
@@ -174,8 +188,9 @@ export function Painel() {
                   <div className="mt-1 text-[15px] font-semibold tracking-[0.2em] text-cyan">KM/H</div>
                 </div>
               </div>
+              {cockpit.alert !== "normal" && <div role="status" className="absolute -bottom-1 left-0 w-full text-center text-[15px] font-bold">Limite {settings.speedLimit} km/h</div>}
             </div>
-            <div className="mt-2 text-center">
+            <div className="parked-detail mt-2 text-center">
               <div className="text-[12px] tracking-[0.2em] text-mist uppercase">{gps.state === "denied" ? "GPS desativado" : gps.state === "waiting" ? "Aguardando GPS" : `Viagem · máx ${gps.trip.maxKmh}`}</div>
               <div className="font-display text-[22px] font-bold">
                 {gps.trip.distanceKm.toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} km
@@ -188,7 +203,7 @@ export function Painel() {
             <div className="absolute bottom-[34px] h-[96px] w-[400px] rounded-[50%] border-2 border-cyan" style={{ boxShadow: "0 0 40px var(--cyan), inset 0 0 40px var(--cyan)", opacity: 0.85, animation: "ring-pulse 3s ease-in-out infinite" }} />
             <div className="absolute bottom-[54px] h-[60px] w-[310px] rounded-[50%] border border-blue/60" />
             <button
-              onClick={() => setView("settings")}
+              onClick={openSettings}
               aria-label="Livina X-Gear prata"
               className="relative mb-[18px] h-[250px] w-[444px]"
               style={{ ["--ry" as string]: `${turn}deg`, animation: "car-float 5s ease-in-out infinite", transformStyle: "preserve-3d", transition: "transform .8s" }}
@@ -197,11 +212,12 @@ export function Painel() {
                 src={settings.carPhoto ?? carImage}
                 alt="Nissan Livina X-Gear 2014 prata"
                 fetchPriority="high"
-                className="h-full w-full object-cover mix-blend-screen"
-                style={{ transform: turn % 360 === 180 ? "scaleX(-1)" : undefined, maskImage: "radial-gradient(ellipse 50% 50% at 50% 50%, #000 65%, transparent 100%)" }}
+                className="h-full w-full object-contain"
+                style={{ transform: turn % 360 === 180 ? "scaleX(-1)" : undefined }}
               />
+              {!settings.carPhoto && <img src={carImage} alt="" aria-hidden="true" className={`car-reflection absolute inset-0 h-full w-full object-contain ${starting ? "car-starting" : ""}`} style={{ animationDuration: `${Math.max(1, 7 - gps.speed / 25)}s`, transform: turn % 360 === 180 ? "scaleX(-1)" : undefined }} />}
             </button>
-            <div className="absolute bottom-[4px] flex items-center gap-1 text-[13px] tracking-[0.2em] text-cyan/70">
+            <div className="parked-detail absolute bottom-[4px] flex items-center gap-1 text-[13px] tracking-[0.2em] text-cyan/70">
               <button aria-label="Girar para a esquerda" onClick={() => setTurn((t) => t - 180)} className="grid h-8 w-8 place-items-center">‹</button>
               360°
               <button aria-label="Girar para a direita" onClick={() => setTurn((t) => t + 180)} className="grid h-8 w-8 place-items-center">›</button>
@@ -251,13 +267,17 @@ export function Painel() {
           </div>
         </div>
 
+        <div className="quick-destinations mx-auto mb-2 flex gap-3">{DESTINATIONS.map((name, index) => {
+          const Icon = [Home, BriefcaseBusiness, GraduationCap][index] ?? Home;
+          return <Button key={name} variant="outline" className="h-11 w-[152px] gap-2 text-[17px]" onClick={() => void cockpit.runDestination(name)}><Icon />{name}</Button>;
+        })}</div>
         {/* Floating glass dock */}
-        <div className="glass mx-auto mb-5 flex gap-1 rounded-[28px] p-2">
+        <div className="home-dock glass mx-auto mb-5 flex gap-1 rounded-[28px] p-2">
           {dock.map(({ label, Icon, tint, run }) => (
             <button
               key={label}
               onClick={() => void run()}
-              className="flex h-[76px] w-[104px] flex-col items-center justify-center gap-1.5 rounded-[20px] border border-transparent active:border-line active:bg-accent"
+              className={`flex h-[76px] w-[104px] flex-col items-center justify-center gap-1.5 rounded-[20px] border border-transparent active:border-line active:bg-accent ${label === "Apps" ? "parked-detail" : ""}`}
             >
               <span className={`grid h-10 w-10 place-items-center rounded-full bg-muted ${tint}`}>
                 <Icon className="h-5 w-5" strokeWidth={1.8} />
@@ -272,6 +292,10 @@ export function Painel() {
         <AppsDrawer settings={settings} onLaunch={(p) => void launch(p)} onSettings={() => setView("settings")} onClose={() => setView("home")} />
       )}
       {view === "settings" && <SettingsPanel settings={settings} update={update} notify={notify} onClose={() => setView("home")} />}
+      {(view === "destinations" || view === "diary") && <PersonalSettings initialTab={view === "diary" ? "diary" : "destinations"} settings={settings} update={update} onClose={() => setView("home")} />}
+
+      {view === "home" && !starting && (cockpit.forecast || cockpit.reminders.length > 0) && <div role="status" className="cockpit-notice absolute left-8 right-8 top-14 truncate text-center text-[15px] text-cyan">{cockpit.forecast || cockpit.reminders.map((r) => `${r.label} próximo`).join(" · ")}</div>}
+      {starting && <div className="startup-sequence pointer-events-none absolute inset-0 z-40 flex flex-col items-center justify-center" aria-label="Partida Livina"><div className="startup-logo font-display text-[42px] font-black text-cyan">LIVINA</div><div className="mt-3 text-[18px] text-silver">X-GEAR · FAMÍLIA {settings.family.toUpperCase()}</div><div className="startup-light mt-8 h-1 w-[320px] bg-cyan" /></div>}
 
       {toast && (
         <div role="status" className="glass absolute bottom-[110px] left-1/2 z-30 -translate-x-1/2 rounded-full bg-popover px-6 py-3 text-[16px] font-semibold">
@@ -280,7 +304,7 @@ export function Painel() {
       )}
     </Stage>
     </div>
-    {view === "travel" && <TravelMode nowPlaying={np} onClose={() => setView("home")} />}
+    {view === "travel" && <div data-highlight={settings.highlight} data-night={cockpit.night}><TravelMode nowPlaying={np} onClose={() => setView("home")} /></div>}
     </>
   );
 }

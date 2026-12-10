@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { diaryStep, loadActiveJourney, persistJourney } from "./diary";
 
 export type GpsState = "waiting" | "ok" | "denied";
 export type Trip = { distanceKm: number; maxKmh: number };
@@ -52,6 +53,17 @@ export function useGps() {
     let watchId: string | null = null;
     let cancelled = false;
     setTrip(loadTrip());
+    let diary = loadActiveJourney();
+    const record = (at: number, speed: number, distance: number) => {
+      const next = diaryStep(diary, at, speed, distance);
+      diary = next.state;
+      persistJourney(diary, next.completed);
+    };
+    const parked = setInterval(() => {
+      if (diary.active && Date.now() - diary.lastMoving >= 180000) record(Date.now(), 0, 0);
+    }, 30000);
+    const finishJourney = () => { diary = loadActiveJourney(); };
+    window.addEventListener("livina-journey-end", finishJourney);
     const onReset = () => setTrip(loadTrip());
     window.addEventListener("livina-trip-reset", onReset);
 
@@ -78,9 +90,11 @@ export function useGps() {
             setSpeed(Math.round(kmh));
             setCoords({ lat: cur.lat, lon: cur.lon });
             const p = prev.current;
+            let acceptedDistance = 0;
             if (p && kmh > 0 && pos.coords.accuracy < 40) {
               const d = haversineKm(p, cur);
               if (d < 1) {
+                acceptedDistance = d;
                 setTrip((t) => {
                   const next = { distanceKm: t.distanceKm + d, maxKmh: Math.max(t.maxKmh, Math.round(kmh)) };
                   localStorage.setItem(TRIP_KEY, JSON.stringify(next));
@@ -88,6 +102,7 @@ export function useGps() {
                 });
               }
             }
+            if (pos.coords.accuracy < 40 && kmh < 300) record(cur.t, Math.round(kmh), acceptedDistance);
             prev.current = cur;
           },
         );
@@ -98,8 +113,11 @@ export function useGps() {
 
     return () => {
       cancelled = true;
+      clearInterval(parked);
+      window.removeEventListener("livina-journey-end", finishJourney);
       window.removeEventListener("livina-trip-reset", onReset);
-      if (watchId) void import("@capacitor/geolocation").then(({ Geolocation }) => Geolocation.clearWatch({ id: watchId! }));
+      const id = watchId;
+      if (id) void import("@capacitor/geolocation").then(({ Geolocation }) => Geolocation.clearWatch({ id }));
     };
   }, []);
 
