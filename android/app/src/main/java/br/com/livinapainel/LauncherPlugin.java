@@ -155,6 +155,23 @@ public class LauncherPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void openTtsSettings(PluginCall call) {
+        try {
+            Intent install = new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA);
+            install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (install.resolveActivity(getContext().getPackageManager()) != null) {
+                getContext().startActivity(install);
+            } else {
+                Intent settings = new Intent("com.android.settings.TTS_SETTINGS");
+                settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (settings.resolveActivity(getContext().getPackageManager()) != null) getContext().startActivity(settings);
+                else getContext().startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            }
+            call.resolve();
+        } catch (Exception e) { call.reject("tts_settings_unavailable"); }
+    }
+
+    @PluginMethod
     public void startVoice(PluginCall call) {
         if (getPermissionState("microphone") != PermissionState.GRANTED) { requestPermissionForAlias("microphone", call, "microphoneGranted"); return; }
         microphoneGranted(call);
@@ -203,7 +220,7 @@ public class LauncherPlugin extends Plugin {
             });
             // The detector reports "Aguardando" only after Vosk has actually
             // opened the microphone and started receiving audio.
-            voiceStatus(false, "", "processing");
+            voiceStatus(false, "", "waiting");
             if (call != null) call.resolve();
         } catch (Exception error) {
             voiceWanted = false;
@@ -444,7 +461,7 @@ public class LauncherPlugin extends Plugin {
                     language = tts.setLanguage(new Locale("pt"));
                 }
                 if (language < TextToSpeech.LANG_AVAILABLE) {
-                    ttsError = "A central não tem uma voz em português instalada. Instale os dados de voz do mecanismo Texto para fala.";
+                    ttsError = "A central não tem uma voz em português instalada. Abra Configurações > Voz em português para instalar os dados de fala.";
                     tts.shutdown();
                     tts = null;
                     rejectQueuedSpeech(ttsError);
