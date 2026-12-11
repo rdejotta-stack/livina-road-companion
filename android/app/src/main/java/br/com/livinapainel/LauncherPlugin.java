@@ -68,6 +68,8 @@ public class LauncherPlugin extends Plugin {
     private boolean voiceWanted = false;
     private boolean voiceForeground = true;
     private int voiceErrors = 0;
+    private boolean voiceUsingOnDevice = false;
+    private boolean voiceFallbackUsed = false;
     private final Handler voiceHandler = new Handler(Looper.getMainLooper());
     private final Runnable listenAgain = () -> listen();
 
@@ -124,50 +126,146 @@ public class LauncherPlugin extends Plugin {
     private void microphoneGranted(PluginCall call) {
         if (getPermissionState("microphone") != PermissionState.GRANTED) { call.reject("microphone_denied"); return; }
         getActivity().runOnUiThread(() -> {
-            if (!SpeechRecognizer.isRecognitionAvailable(getContext())) { call.reject("voice_unavailable"); return; }
-            voiceWanted = true; voiceErrors = 0;
-            if (recognizer == null) {
-                recognizer = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext())
-                    ? SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext()) : SpeechRecognizer.createSpeechRecognizer(getContext());
-                recognizer.setRecognitionListener(new RecognitionListener() {
-                    public void onReadyForSpeech(Bundle b) { voiceStatus(true, ""); }
-                    public void onBeginningOfSpeech() {}
-                    public void onRmsChanged(float rms) {}
-                    public void onBufferReceived(byte[] b) {}
-                    public void onEndOfSpeech() { voiceStatus(false, ""); }
-                    public void onError(int error) {
-                        voiceStatus(false, "");
-                        if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS || (++voiceErrors >= 5 && error != SpeechRecognizer.ERROR_NO_MATCH && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) {
-                            voiceWanted = false; voiceStatus(false, "Reconhecimento indisponível. Confira o serviço de voz da central."); return;
-                        }
-                        restartVoice();
-                    }
-                    public void onResults(Bundle b) {
-                        voiceErrors = 0;
-                        ArrayList<String> words = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                        if (words != null && !words.isEmpty()) { JSObject event = new JSObject(); event.put("text", words.get(0)); notifyListeners("voiceResult", event); }
-                        restartVoice();
-                    }
-                    public void onPartialResults(Bundle b) {}
-                    public void onEvent(int type, Bundle b) {}
-                });
+            boolean standardAvailable = SpeechRecognizer.isRecognitionAvailable(getContext());
+            boolean onDeviceAvailable = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext());
+            if (!standardAvailable && !onDeviceAvailable) { call.reject("voice_unavailable"); return; }
+            voiceWanted = true;
+            voiceErrors = 0;
+            voiceFallbackUsed = false;
+            if (!createVoiceRecognizer(true)) {
+                voiceWanted = false;
+                call.reject("voice_unavailable");
+                return;
             }
-            listen(); call.resolve();
+            listen();
+            call.resolve();
         });
     }
 
-    private void voiceStatus(boolean listening, String error) {
-        JSObject event = new JSObject(); event.put("listening", listening); event.put("error", error); notifyListeners("voiceStatus", event);
+    /** Prefer Android's local recognizer, then fall back to the installed system voice service. */
+    private boolean createVoiceRecognizer(boolean preferOnDevice) {
+        try {
+            if (recognizer != null) {
+                recognizer.cancel();
+                recognizer.destroy();
+                recognizer = null;
+            }
+            voiceUsingOnDevice = preferOnDevice && Build.VERSION.SDK_INT >= 31
+                && SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext());
+            if (voiceUsingOnDevice) {
+                recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
+            } else if (SpeechRecognizer.isRecognitionAvailable(getContext())) {
+                recognizer = SpeechRecognizer.createSpeechRecognizer(getContext());
+            } else {
+                return false;
+            }
+            recognizer.setRecognitionListener(new RecognitionListener() {
+                public void onReadyForSpeech(Bundle b) { voiceStatus(true, ""); }
+                public void onBeginningOfSpeech() {}
+                public void onRmsChanged(float rms) {}
+                public void onBufferReceived(byte[] b) {}
+                public void onEndOfSpeech() { voiceStatus(false, ""); }
+                public void onError(int error) {
+                    voiceStatus(false, "");
+                    if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                        voiceWanted = false;
+                        voiceStatus(false, "Permita o microfone para o Livina Painel nas configurações da central.");
+                        return;
+                    }
+                    if (voiceUsingOnDevice && !voiceFallbackUsed && shouldFallbackToSystem(error)) {
+                        voiceFallbackUsed = true;
+                        if (createVoiceRecognizer(false)) { restartVoice(); return; }
+                    }
+                    if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || error == SpeechRecognizer.ERROR_CLIENT) {
+                        boolean keepOnDevice = voiceUsingOnDevice;
+                        if (createVoiceRecognizer(keepOnDevice)) { restartVoice(); return; }
+                    }
+                    if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                        restartVoice();
+                        return;
+                    }
+                    if (++voiceErrors >= 5) {
+                        voiceWanted = false;
+                        voiceStatus(false, voiceErrorText(error));
+                        return;
+                    }
+                    restartVoice();
+                }
+                public void onResults(Bundle b) {
+                    voiceErrors = 0;
+                    ArrayList<String> words = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if (words != null && !words.isEmpty()) {
+                        JSObject event = new JSObject();
+                        event.put("text", words.get(0));
+                        notifyListeners("voiceResult", event);
+                    }
+                    restartVoice();
+                }
+                public void onPartialResults(Bundle b) {}
+                public void onEvent(int type, Bundle b) {}
+            });
+            return true;
+        } catch (Exception e) {
+            if (recognizer != null) {
+                try { recognizer.destroy(); } catch (Exception ignored) {}
+                recognizer = null;
+            }
+            return false;
+        }
     }
-    private void restartVoice() { voiceHandler.removeCallbacks(listenAgain); if (voiceWanted && voiceForeground) voiceHandler.postDelayed(listenAgain, 1200); }
+
+    private static boolean shouldFallbackToSystem(int error) {
+        return error == SpeechRecognizer.ERROR_NETWORK
+            || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT
+            || error == SpeechRecognizer.ERROR_SERVER
+            || error == 12
+            || error == 13;
+    }
+
+    private static String voiceErrorText(int error) {
+        if (error == SpeechRecognizer.ERROR_AUDIO) return "A central não conseguiu acessar o áudio do microfone.";
+        if (error == SpeechRecognizer.ERROR_NETWORK || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT) return "O serviço de voz precisa de internet ou de português offline instalado.";
+        if (error == 12 || error == 13) return "O serviço de voz não tem o idioma português disponível.";
+        return "Reconhecimento de voz indisponível. Confira o microfone e o serviço de voz da central.";
+    }
+
+    private void voiceStatus(boolean listening, String error) {
+        JSObject event = new JSObject();
+        event.put("listening", listening);
+        event.put("error", error);
+        notifyListeners("voiceStatus", event);
+    }
+
+    private void restartVoice() {
+        voiceHandler.removeCallbacks(listenAgain);
+        if (voiceWanted && voiceForeground) voiceHandler.postDelayed(listenAgain, 900);
+    }
+
     private void listen() {
-        if (!voiceWanted || !voiceForeground || recognizer == null) return;
+        if (!voiceWanted || !voiceForeground) return;
+        if (recognizer == null && !createVoiceRecognizer(!voiceFallbackUsed)) {
+            voiceWanted = false;
+            voiceStatus(false, "Voz indisponível nesta central.");
+            return;
+        }
         Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR");
-        intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
-        try { recognizer.startListening(intent); } catch (Exception e) { voiceWanted = false; voiceStatus(false, "Voz indisponível nesta central."); }
+        intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());
+        intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+        intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, voiceUsingOnDevice);
+        try {
+            recognizer.startListening(intent);
+        } catch (Exception e) {
+            if (voiceUsingOnDevice && !voiceFallbackUsed) {
+                voiceFallbackUsed = true;
+                if (createVoiceRecognizer(false)) { restartVoice(); return; }
+            }
+            voiceWanted = false;
+            voiceStatus(false, "Voz indisponível nesta central. Confira o serviço de reconhecimento.");
+        }
     }
+
     @PluginMethod
     public void stopVoice(PluginCall call) {
         voiceWanted = false; voiceHandler.removeCallbacks(listenAgain);
@@ -421,7 +519,7 @@ public class LauncherPlugin extends Plugin {
     }
 
     private static String drawableToDataUrl(Drawable d) {
-        int size = 96;
+        int size = 64;
         Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bmp);
         d.setBounds(0, 0, size, size);

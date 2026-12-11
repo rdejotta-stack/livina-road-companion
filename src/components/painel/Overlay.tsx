@@ -23,7 +23,7 @@ export function AppTile({ label, icon, fallback, onClick }: { label: string; ico
   return (
     <button onClick={onClick} className="flex h-[112px] flex-col items-center justify-center gap-2 glass rounded-[24px] px-2 active:bg-accent">
       {icon ? (
-        <img src={icon} alt="" className="h-12 w-12" />
+        <img src={icon} alt="" loading="lazy" decoding="async" className="h-12 w-12" />
       ) : (
         <span className="grid h-12 w-12 place-items-center rounded-2xl bg-muted text-silver">{fallback ?? label.slice(0, 1)}</span>
       )}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bluetooth, Cloud, CloudFog, CloudLightning, CloudRain, Columns2, LayoutGrid, MapPin, Music, Navigation, Pause, Play, Radio, SkipBack, SkipForward, Sun, Wifi, Youtube, Home, BriefcaseBusiness, GraduationCap, Mic, NotebookPen, Settings as SettingsIcon } from "lucide-react";
+import { Bluetooth, Cloud, CloudFog, CloudLightning, CloudRain, LayoutGrid, MapPin, Music, Navigation, Pause, Play, Radio, SkipBack, SkipForward, Sun, Wifi, Youtube, Home, BriefcaseBusiness, GraduationCap, Mic, NotebookPen, Settings as SettingsIcon } from "lucide-react";
 import carImage from "@/assets/livina-cutout.png";
 import { Stage } from "./Stage";
 import { AppsDrawer } from "./AppsDrawer";
@@ -9,7 +9,6 @@ import { useGps } from "@/lib/trip";
 import { describeWeather, useWeather } from "@/lib/weather";
 import { getNowPlaying, isNative, mediaControl, openApp, openMediaPermission, speak, type NowPlaying } from "@/lib/launcher";
 import { Button } from "@/components/ui/button";
-import { TravelMode } from "./TravelMode";
 import { PersonalSettings } from "./PersonalSettings";
 import { useCockpit } from "./useCockpit";
 import { DESTINATIONS } from "@/lib/cockpit";
@@ -70,7 +69,7 @@ export function Painel() {
   const gps = useGps();
   const weather = useWeather(gps.coords);
   const [np, setNp] = useNowPlaying();
-  const [view, setView] = useState<"home" | "apps" | "settings" | "travel" | "destinations" | "diary">("home");
+  const [view, setView] = useState<"home" | "apps" | "settings" | "destinations" | "diary">("home");
   const [starting, setStarting] = useState(true);
   const [turn, setTurn] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
@@ -104,7 +103,7 @@ export function Painel() {
   }, []);
   const cockpit = useCockpit(settings, gps, now, notify, () => setView("destinations"));
   useEffect(() => {
-    if (cockpit.moving && view !== "home" && view !== "travel") setView("home");
+    if (cockpit.moving && view !== "home") setView("home");
   }, [cockpit.moving, view]);
   const openSettings = () => cockpit.moving ? notify("Ajustes disponíveis com o carro parado") : setView("settings");
 
@@ -149,7 +148,7 @@ export function Painel() {
 
   return (
     <>
-    <div data-highlight={settings.highlight} data-night={cockpit.night} className={cockpit.moving ? "cockpit driving" : "cockpit"} inert={view === "travel"} aria-hidden={view === "travel"}>
+    <div data-highlight={settings.highlight} data-night={cockpit.night} className={cockpit.moving ? "cockpit driving" : "cockpit"}>
     <Stage>
       <div className="pointer-events-none absolute -right-[20%] -left-[20%] top-[56%] h-[380px] holo-floor" style={{ animation: "grid-move 4s linear infinite" }} />
       <div className="relative flex h-full flex-col">
@@ -256,14 +255,6 @@ export function Painel() {
                 </button>
               </div>
             </div>
-            <Button
-              onClick={() => setView("travel")}
-              className="flex h-12 items-center gap-2 rounded-full bg-cyan px-5 text-[15px] font-semibold text-navy"
-              style={{ boxShadow: "var(--glow)" }}
-            >
-              <Columns2 className="h-[18px] w-[18px]" strokeWidth={1.8} />
-              MODO VIAGEM
-            </Button>
           </div>
         </div>
 
@@ -304,7 +295,6 @@ export function Painel() {
       )}
     </Stage>
     </div>
-    {view === "travel" && <div data-highlight={settings.highlight} data-night={cockpit.night}><TravelMode nowPlaying={np} onClose={() => setView("home")} /></div>}
     </>
   );
 }

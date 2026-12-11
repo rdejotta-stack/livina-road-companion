@@ -27,9 +27,9 @@ export function useCockpit(settings: Settings, gps: { speed: number; coords: { l
     if (!settings.voiceEnabled) { setListening(false); return; }
     let cancelled = false;
     let stop: (() => void) | undefined;
-    const timer = setTimeout(() => {
-      void listenVoice((text) => {
-        const wake = /(?:ok|okay|oque|o que|ei|hey)\s+livina/i.test(text);
+    void listenVoice((text) => {
+        const normalized = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        const wake = /(?:ok(?:ay)?|o\s+que|ei|hey|ola)?[\s,]*livin(?:a|ia)\b/i.test(normalized);
         if (!wake && Date.now() > voiceArmedUntil.current) return;
         voiceArmedUntil.current = Date.now() + 10000;
         const command = parseVoiceCommand(text);
@@ -41,8 +41,7 @@ export function useCockpit(settings: Settings, gps: { speed: number; coords: { l
       }, (active, error) => { if (!cancelled) { setListening(active); if (error) current.current.notify(error); } })
         .then((cleanup) => { if (cancelled) cleanup(); else stop = cleanup; })
         .catch((error: unknown) => { if (!cancelled) current.current.notify(error instanceof Error ? error.message : "Reconhecimento indisponível"); });
-    }, 9000);
-    return () => { cancelled = true; clearTimeout(timer); stop?.(); };
+    return () => { cancelled = true; stop?.(); };
   }, [settings.voiceEnabled]);
   const forecast = useRouteWeather(gps.coords, settings.destinations[destination], destination);
   const reminders = now ? settings.reminders.filter((r) => reminderDue(r, now, settings.odometer)) : [];
