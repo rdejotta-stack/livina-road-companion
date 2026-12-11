@@ -56,13 +56,26 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
-      # The debug signing key is private to the Actions cache, never committed
-      # or uploaded with the APK. A repository secret can make it permanent.
-      - name: Manter assinatura entre atualizações
+      # Restore the exact same signing key on every build. The key lives only
+      # in the Actions cache and is never committed or included in the APK.
+      - name: Restaurar assinatura permanente do aplicativo
         uses: actions/cache@v5
         with:
-          path: ~/.android/debug.keystore
-          key: livina-android-signing-v1
+          path: android/app/debug.keystore
+          key: livina-android-signing-v2
+
+      - name: Criar assinatura inicial se necessário
+        shell: bash
+        run: |
+          if [ ! -s android/app/debug.keystore ]; then
+            keytool -genkeypair -v \\
+              -keystore android/app/debug.keystore \\
+              -storepass android -alias androiddebugkey \\
+              -keypass android \\
+              -dname "CN=Android Debug,O=Android,C=US" \\
+              -keyalg RSA -keysize 2048 -validity 10000
+          fi
+          test -s android/app/debug.keystore
 
       - name: Usar assinatura permanente se configurada
         env:
