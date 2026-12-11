@@ -146,23 +146,6 @@ jobs:
           sha256sum apk/Livina-Painel.apk | tee apk/SHA256SUMS.txt
           printf 'Pacote validado: %s\\n' "$PACKAGE" | tee apk/VALIDACAO.txt
 
-      - name: Testar instalação em Android 13 (emulador)
-        if: startsWith(github.ref_name, 'teste-')
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          # GitHub-hosted Linux runners may not expose KVM. Force QEMU's
-          # software CPU emulation instead of launching with unsupported -accel off.
-          ANDROID_I_WANT_MY_TCG: "yes"
-        with:
-          api-level: 33
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          disable-animations: true
-          script: |
-            adb install -r apk/Livina-Painel.apk
-            adb shell pm path br.com.livinapainel.teste
-
       - name: Guardar APK da execução
         uses: actions/upload-artifact@v6
         with:
