@@ -56,26 +56,12 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
-      # Restore the exact same signing key on every build. The key lives only
-      # in the Actions cache and is never committed or included in the APK.
-      - name: Restaurar assinatura permanente do aplicativo
+      # Keep the exact signing cache path and key used by the known-working APK31.
+      - name: Manter assinatura entre atualizações
         uses: actions/cache@v5
         with:
-          path: android/app/debug.keystore
-          key: livina-android-signing-v2
-
-      - name: Criar assinatura inicial se necessário
-        shell: bash
-        run: |
-          if [ ! -s android/app/debug.keystore ]; then
-            keytool -genkeypair -v \
-              -keystore android/app/debug.keystore \
-              -storepass android -alias androiddebugkey \
-              -keypass android \
-              -dname "CN=Android Debug,O=Android,C=US" \
-              -keyalg RSA -keysize 2048 -validity 10000
-          fi
-          test -s android/app/debug.keystore
+          path: ~/.android/debug.keystore
+          key: livina-android-signing-v1
 
       - name: Usar assinatura permanente se configurada
         env:
@@ -83,9 +69,9 @@ jobs:
         shell: bash
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            mkdir -p android/app
-            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/debug.keystore
-            chmod 600 android/app/debug.keystore
+            mkdir -p "$HOME/.android"
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
+            chmod 600 "$HOME/.android/debug.keystore"
           fi
 
       - name: Instalar dependências
@@ -111,7 +97,7 @@ jobs:
           echo "6e1ce909032e1afa7a88e68a3d628ecafff302bdf195befab308826c395e93b7  /tmp/vosk-model-small-pt-0.3.zip" | sha256sum --check
           unzip -q /tmp/vosk-model-small-pt-0.3.zip -d android/app/src/main/assets
           test -s "$MODEL_DIR/final.mdl"
-          printf '%s\n' "$GITHUB_SHA" > "$MODEL_DIR/uuid"
+          printf '%s\\n' "$GITHUB_SHA" > "$MODEL_DIR/uuid"
 
       - name: Gerar APK instalável
         working-directory: android
@@ -134,11 +120,7 @@ jobs:
           "$ZIPALIGN" -c -v 4 "$APK"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           PACKAGE="$("$AAPT" dump badging "$APK" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")"
-          if [[ "$GITHUB_REF_NAME" == teste-* ]]; then
-            EXPECTED_PACKAGE="br.com.livinapainel.teste"
-          else
-            EXPECTED_PACKAGE="br.com.livinapainel"
-          fi
+          EXPECTED_PACKAGE="br.com.livinapainel"
           test "$PACKAGE" = "$EXPECTED_PACKAGE"
           "$AAPT" dump badging "$APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:)"
           mkdir -p apk
@@ -149,7 +131,7 @@ jobs:
       - name: Guardar APK da execução
         uses: actions/upload-artifact@v6
         with:
-          name: ${{ startsWith(github.ref_name, 'teste-') && 'Livina-Painel-Teste-APK' || 'Livina-Painel-APK' }}
+          name: Livina-Painel-Teste-APK
           path: apk/
           if-no-files-found: error
           retention-days: 90
