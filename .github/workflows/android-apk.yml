@@ -154,6 +154,22 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+      - name: Publicar APK de teste com link fixo
+        if: startsWith(github.ref_name, 'teste-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          TAG="teste-painel-mapa-tesla-latest"
+          cp apk/Livina-Painel.apk apk/Livina-Painel-Teste.apk
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --target "$GITHUB_SHA" \
+              --title "Livina Painel — Teste mais recente" \
+              --prerelease \
+              --notes "APK de teste da branch ${GITHUB_REF_NAME}. Baixe Livina-Painel-Teste.apk para instalar na central. Não é uma versão de produção."
+          fi
+          gh release upload "$TAG" apk/Livina-Painel-Teste.apk --clobber
+
       - name: Publicar APK direto em Releases
         if: github.ref_name == github.event.repository.default_branch
         env:
