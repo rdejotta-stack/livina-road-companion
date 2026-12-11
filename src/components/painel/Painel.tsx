@@ -246,29 +246,29 @@ export function Painel() {
           {/* Right: live OpenStreetMap preview + music */}
           <div className="flex h-full min-h-0 flex-col items-end justify-center gap-3">
             <LiveMapPanel coords={gps.coords} gpsState={gps.state} onOpenWaze={() => void launch(settings.dock.nav)} onOpenMaps={() => void launch("com.google.android.apps.maps")} />
-            <div className="glass w-full rounded-[24px] p-4">
-              <div className="mb-3 text-[12px] tracking-[0.22em] text-cyan uppercase">Tocando agora</div>
+            <div className="glass w-full rounded-[22px] p-3">
+              <div className="mb-2 text-[12px] tracking-[0.22em] text-cyan uppercase">Tocando agora</div>
               <button onClick={onMusicCard} className="flex w-full items-center gap-3 text-left">
                 {hasTrack && np?.art ? (
-                  <img src={np.art} alt="" className="h-[64px] w-[64px] shrink-0 rounded-[12px] object-cover" />
+                  <img src={np.art} alt="" className="h-[48px] w-[48px] shrink-0 rounded-[12px] object-cover" />
                 ) : (
                   <span className="grid h-[64px] w-[64px] shrink-0 place-items-center rounded-[12px] bg-muted text-cyan">
                     <Music className="h-7 w-7" strokeWidth={1.4} />
                   </span>
                 )}
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[19px] leading-tight font-bold">{hasTrack ? np?.title : np && !np.permission ? "Mostrar música aqui" : "Nada tocando"}</span>
-                  <span className="block truncate text-[15px] text-mist">{hasTrack ? np?.artist : np && !np.permission ? "Toque para permitir" : "Toque para abrir o Spotify"}</span>
+                  <span className="block truncate text-[17px] leading-tight font-bold">{hasTrack ? np?.title : np && !np.permission ? "Mostrar música aqui" : "Nada tocando"}</span>
+                  <span className="block truncate text-[13px] text-mist">{hasTrack ? np?.artist : np && !np.permission ? "Toque para permitir" : "Toque para abrir o Spotify"}</span>
                 </span>
               </button>
-              <div className="mt-4 h-[4px] rounded-full bg-muted">
+              <div className="mt-2 h-[3px] rounded-full bg-muted">
                 <div className={`h-full rounded-full bg-cyan ${hasTrack && np?.playing ? "w-[38%]" : "w-0"}`} />
               </div>
-              <div className="mt-3 flex items-center justify-between">
-                <button onClick={() => void mediaControl("previous")} aria-label="Anterior" className="grid h-12 w-12 place-items-center">
+              <div className="mt-2 flex items-center justify-between">
+                <button onClick={() => void mediaControl("previous")} aria-label="Anterior" className="grid h-10 w-10 place-items-center">
                   <SkipBack className="h-6 w-6" fill="currentColor" strokeWidth={0} />
                 </button>
-                <button onClick={onPlayPause} aria-label={hasTrack && np?.playing ? "Pausar" : "Tocar"} className="grid h-14 w-14 place-items-center rounded-full bg-cyan text-navy" style={{ boxShadow: "var(--glow)" }}>
+                <button onClick={onPlayPause} aria-label={hasTrack && np?.playing ? "Pausar" : "Tocar"} className="grid h-12 w-12 place-items-center rounded-full bg-cyan text-navy" style={{ boxShadow: "var(--glow)" }}>
                   {hasTrack && np?.playing ? <Pause className="h-6 w-6" fill="currentColor" strokeWidth={0} /> : <Play className="ml-0.5 h-6 w-6" fill="currentColor" strokeWidth={0} />}
                 </button>
                 <button onClick={() => void mediaControl("next")} aria-label="Próxima" className="grid h-12 w-12 place-items-center">
