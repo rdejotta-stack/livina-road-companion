@@ -82,7 +82,7 @@ jobs:
 
       - name: Conferir identidade do aplicativo antes da sincronização
         run: |
-          node --input-type=module -e 'import fs from "node:fs"; const c=fs.readFileSync("capacitor.config.ts","utf8"); if (!c.includes("appId: \\\"br.com.livinapainel\\\"") || c.includes("br.com.livinapainel.teste")) process.exit(1);'
+          node --input-type=module -e 'import fs from "node:fs"; const c=fs.readFileSync("capacitor.config.ts","utf8"); if (!/appId:\\s*"br\\.com\\.livinapainel"/.test(c) || c.includes("br.com.livinapainel.teste")) { console.error("Identidade inválida em capacitor.config.ts"); process.exit(1); }'
 
       - name: Montar painel offline e sincronizar Android
         run: bun run android
