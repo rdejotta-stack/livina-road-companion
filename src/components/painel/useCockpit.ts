@@ -37,9 +37,9 @@ export function useCockpit(settings: Settings, gps: { speed: number; coords: { l
         if (wake && !commandText) {
           voiceArmedUntil.current = Date.now() + 10000;
           current.current.notify("Estou ouvindo. Pode falar.");
-          void speak("Estou ouvindo. Pode falar.")
-            .then(() => resumeVoiceCommands())
-            .catch(() => current.current.notify("Não consegui ativar o reconhecimento do comando. Diga Ok Livina novamente."));
+          // TTS must never block microphone activation when the head unit lacks a Portuguese voice pack.
+          void speak("Estou ouvindo. Pode falar.").catch(() => current.current.notify("A voz de resposta não está disponível; confira o mecanismo de voz da central."));
+          void resumeVoiceCommands().catch(() => current.current.notify("Não consegui iniciar o microfone para ouvir o comando. Confira a permissão e o serviço de reconhecimento."));
           return;
         }
         voiceArmedUntil.current = Date.now() + 10000;
