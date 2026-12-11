@@ -16,7 +16,7 @@ final class WakeWordEngine {
     }
 
     private static final String MODEL_ASSET = "vosk-model-small-pt-0.3";
-    private static final String WAKE_GRAMMAR = "[\\"ok livina\\", \\"okay livina\\", \\"okey livina\\", \\"[unk]\\"]";
+    private static final String WAKE_GRAMMAR = "[\"ok livina\", \"okay livina\", \"okey livina\", \"[unk]\"]";
 
     private final Context context;
     private Model model;
