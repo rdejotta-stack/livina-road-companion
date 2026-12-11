@@ -26,7 +26,6 @@ export function formatDate(d: Date) {
   return `${wd.charAt(0).toUpperCase()}${wd.slice(1)}, ${d.getDate()} de ${month}`;
 }
 
-let greeted = false;
 
 function useNow() {
   const [now, setNow] = useState<Date | null>(null);
@@ -69,18 +68,18 @@ export function Painel() {
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Speak the greeting once each time the panel starts (car turned on).
+  // Speak after the startup overlay finishes. Do not use a module-level
+  // "already greeted" flag: React can replay effects during startup and cancel
+  // the first timer, which previously suppressed the greeting completely.
   useEffect(() => {
     const startup = setTimeout(() => setStarting(false), 3000);
-    if (greeted) return () => clearTimeout(startup);
-    greeted = true;
-    const t = setTimeout(() => {
+    const greetingTimer = setTimeout(() => {
       const saved = loadSettings();
       void speak(greeting(new Date(), saved.family.trim() || "Santos"), saved.voice);
       // Car turned on: resume the radio/last audio without leaving the panel.
-      if (loadSettings().radioOnStart) setTimeout(() => void mediaControl("play"), 6000);
-    }, 1500);
-    return () => { clearTimeout(t); clearTimeout(startup); };
+      if (saved.radioOnStart) setTimeout(() => void mediaControl("play"), 6000);
+    }, 3500);
+    return () => { clearTimeout(greetingTimer); clearTimeout(startup); };
   }, []);
 
   // Android Back / Home button closes any open screen (sent by MainActivity).
