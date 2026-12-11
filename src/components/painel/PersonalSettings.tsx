@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Overlay } from "./Overlay";
 import { DESTINATIONS, type Highlight } from "@/lib/cockpit";
 import { averageKmh, diaryTotals, EMPTY_JOURNEY, loadActiveJourney, loadDiary, persistJourney } from "@/lib/diary";
-import { speak } from "@/lib/launcher";
+import { openVoiceSettings, speak } from "@/lib/launcher";
 import { greeting } from "@/lib/greeting";
 import type { Settings } from "@/lib/settings";
 
@@ -31,7 +31,8 @@ export function PersonalSettings({ settings, update, onClose, initialTab = "prof
         <Button variant="outline" className="h-12" onClick={() => void speak(greeting(new Date(), settings.family), settings.voice)}><Mic />Testar saudação</Button>
       </div><div className="space-y-6">
         <label className="flex items-center gap-4 text-xl"><input type="checkbox" className="h-6 w-6 accent-cyan" checked={settings.voiceEnabled} onChange={(e) => update({ voiceEnabled: e.target.checked })} />Ok Livina</label>
-        <p className="text-[17px] text-mist">Microfone ativo somente com o painel aberto. Requer serviço de reconhecimento PT-BR na central; pode precisar de internet. Contatos devem estar sincronizados na central.</p>
+        <Button variant="outline" className="h-12" onClick={() => void openVoiceSettings()}><Mic />Configurar serviço e idioma de voz</Button>
+        <p className="text-[17px] text-mist">O Ok Livina precisa de um serviço de reconhecimento instalado na central, como o Google, com português (Brasil) disponível. Se não houver esse serviço, instale/ative o app Google ou Serviços de fala do Google e baixe o idioma português (Brasil). O reconhecimento pode usar internet.</p>
         <label className="flex items-center gap-4 text-xl"><input type="checkbox" className="h-6 w-6 accent-cyan" checked={settings.radioOnStart} onChange={(e) => update({ radioOnStart: e.target.checked })} />Retomar áudio na partida</label>
       </div>
     </div>}
