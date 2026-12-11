@@ -153,7 +153,16 @@ export async function listenVoice(onText: (text: string) => void, onStatus: (lis
   if (!isNative()) throw new Error("Ok Livina disponível no APK, com microfone autorizado.");
   const result = await Launcher.addListener("voiceResult", (event) => onText(event.text));
   const status = await Launcher.addListener("voiceStatus", (event) => onStatus(event.listening, event.error));
-  try { await Launcher.startVoice(); } catch { await result.remove(); await status.remove(); throw new Error("Permita o microfone e confira se a central tem reconhecimento de voz instalado."); }
+  try {
+    await Launcher.startVoice();
+  } catch (error) {
+    await result.remove();
+    await status.remove();
+    const reason = error instanceof Error ? error.message : String(error ?? "");
+    if (reason.includes("microphone_denied")) throw new Error("Permita o acesso ao microfone para o Livina Painel nas configurações do Android.");
+    if (reason.includes("voice_unavailable")) throw new Error("Esta central não encontrou um serviço de reconhecimento de voz. Instale/ative o app de reconhecimento de voz e o idioma português.");
+    throw new Error("Não foi possível iniciar o microfone. Confira a permissão e o serviço de voz da central.");
+  }
   return () => { void Launcher.stopVoice(); void result.remove(); void status.remove(); };
 }
 

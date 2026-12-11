@@ -22,9 +22,14 @@ export function speedKmh(
   prev: { lat: number; lon: number; t: number } | null,
   cur: { lat: number; lon: number; t: number },
 ) {
-  if (gpsSpeed != null && gpsSpeed >= 0) return gpsSpeed * 3.6;
+  // Some head units report 0 m/s even while fresh GPS coordinates are moving.
+  // Trust a meaningful GPS speed; otherwise derive speed from consecutive fixes.
+  if (gpsSpeed != null && Number.isFinite(gpsSpeed) && gpsSpeed > 0.5) {
+    return Math.min(300, gpsSpeed * 3.6);
+  }
   if (!prev || cur.t <= prev.t) return 0;
-  return haversineKm(prev, cur) / ((cur.t - prev.t) / 3_600_000);
+  const elapsedHours = (cur.t - prev.t) / 3_600_000;
+  return Math.min(300, haversineKm(prev, cur) / elapsedHours);
 }
 
 function loadTrip(): Trip {
