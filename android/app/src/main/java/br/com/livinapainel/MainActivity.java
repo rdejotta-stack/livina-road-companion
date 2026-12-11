@@ -35,6 +35,8 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        // Notify the web panel whenever Android brings the existing launcher back to foreground.
+        if (getBridge() != null) getBridge().triggerWindowJSEvent("livinaForeground");
         android.content.SharedPreferences prefs = getSharedPreferences("launcher_setup", MODE_PRIVATE);
         if (prefs.getBoolean("home_prompt_shown", false)) return;
         prefs.edit().putBoolean("home_prompt_shown", true).apply();
