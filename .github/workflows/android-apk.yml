@@ -83,9 +83,9 @@ jobs:
         shell: bash
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            mkdir -p "$HOME/.android"
-            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
-            chmod 600 "$HOME/.android/debug.keystore"
+            mkdir -p android/app
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/debug.keystore
+            chmod 600 android/app/debug.keystore
           fi
 
       - name: Instalar dependências
