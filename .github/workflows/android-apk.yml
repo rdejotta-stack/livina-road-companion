@@ -121,17 +121,36 @@ jobs:
             -PapkVersionCode=$((GITHUB_RUN_NUMBER + 1000)) \
             -PapkVersionName="1.0.${GITHUB_RUN_NUMBER}"
 
-      - name: Conferir assinatura e preparar download
+      - name: Validar pacote Android, alinhamento e assinatura
+        shell: bash
         run: |
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify android/app/build/outputs/apk/debug/app-debug.apk
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          ZIPALIGN="$ANDROID_HOME/build-tools/35.0.0/zipalign"
+          test -s "$APK"
+          unzip -t "$APK" >/dev/null
+          "$ZIPALIGN" -c -v 4 "$APK"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          PACKAGE="$("$AAPT" dump badging "$APK" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")"
+          if [[ "$GITHUB_REF_NAME" == teste-* ]]; then
+            EXPECTED_PACKAGE="br.com.livinapainel.teste"
+          else
+            EXPECTED_PACKAGE="br.com.livinapainel"
+          fi
+          test "$PACKAGE" = "$EXPECTED_PACKAGE"
+          "$AAPT" dump badging "$APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:)"
           mkdir -p apk
-          cp android/app/build/outputs/apk/debug/app-debug.apk apk/Livina-Painel.apk
+          cp "$APK" apk/Livina-Painel.apk
+          sha256sum apk/Livina-Painel.apk | tee apk/SHA256SUMS.txt
+          printf 'Pacote validado: %s\\n' "$PACKAGE" | tee apk/VALIDACAO.txt
 
       - name: Guardar APK da execução
         uses: actions/upload-artifact@v6
         with:
           name: ${{ startsWith(github.ref_name, 'teste-') && 'Livina-Painel-Teste-APK' || 'Livina-Painel-APK' }}
-          path: apk/Livina-Painel.apk
+          path: apk/
           if-no-files-found: error
           retention-days: 90
 
