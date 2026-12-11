@@ -94,6 +94,7 @@ public class LauncherPlugin extends Plugin {
     private boolean voiceUsingOnDevice = false;
     private boolean voiceFallbackUsed = false;
     private final Handler voiceHandler = new Handler(Looper.getMainLooper());
+    private final Runnable listenAgain = () -> listen();
 
     @PluginMethod
     public void openNavigation(PluginCall call) {
