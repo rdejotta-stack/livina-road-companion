@@ -117,6 +117,21 @@ public class LauncherPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void openVoiceSettings(PluginCall call) {
+        try {
+            Intent settingsIntent = new Intent("android.settings.VOICE_INPUT_SETTINGS");
+            if (settingsIntent.resolveActivity(getContext().getPackageManager()) == null) {
+                settingsIntent = new Intent(Settings.ACTION_SETTINGS);
+            }
+            settingsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(settingsIntent);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("voice_settings_unavailable");
+        }
+    }
+
+    @PluginMethod
     public void startVoice(PluginCall call) {
         if (getPermissionState("microphone") != PermissionState.GRANTED) { requestPermissionForAlias("microphone", call, "microphoneGranted"); return; }
         microphoneGranted(call);
