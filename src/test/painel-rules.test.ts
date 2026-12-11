@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { haversineKm, speedKmh } from "@/lib/trip";
-import { formatDate, greeting, speedFraction } from "@/components/painel/Painel";
+import { formatDate, speedFraction } from "@/components/painel/Painel";
+import { greeting } from "@/lib/greeting";
 
 describe("painel rules", () => {
   it("converts GPS speed from m/s to km/h", () => {
