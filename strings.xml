@@ -1,9 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <string name="app_name">Livina Painel</string>
-    <string name="title_activity_main">Livina Painel</string>
-    <string name="package_name">br.com.livinapainel</string>
-    <string name="custom_url_scheme">br.com.livinapainel</string>
-    <string name="split_service_label">Livina Painel · Tela dividida</string>
-    <string name="split_service_description">Permite ao MODO VIAGEM dividir a tela entre dois aplicativos. Não lê o conteúdo das telas.</string>
-</resources>

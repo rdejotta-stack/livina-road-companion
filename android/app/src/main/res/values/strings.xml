@@ -1,7 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <string name="app_name">Livina Painel Teste</string>
-    <string name="title_activity_main">Livina Painel Teste</string>
-    <string name="package_name">br.com.livinapainel.teste</string>
-    <string name="custom_url_scheme">br.com.livinapainel.teste</string>
-</resources>
