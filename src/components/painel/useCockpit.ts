@@ -33,7 +33,10 @@ export function useCockpit(settings: Settings, gps: { speed: number; coords: { l
         if (!wake && Date.now() > voiceArmedUntil.current) return;
         voiceArmedUntil.current = Date.now() + 10000;
         const command = parseVoiceCommand(text);
-        if (!command) { current.current.notify("Ok Livina · ouvindo comando"); return; }
+        if (!command) {
+          current.current.notify(`Ouvi "${text}", mas não reconheci o comando. Tente: "Ok Livina, abre Spotify".`);
+          return;
+        }
         voiceArmedUntil.current = 0;
         if (command.kind === "destination") void destinationRunner.current(command.destination);
         else if (command.kind === "contact") void dialContact(command.name).catch((e: unknown) => current.current.notify(e instanceof Error ? e.message : "Não foi possível abrir o contato"));
