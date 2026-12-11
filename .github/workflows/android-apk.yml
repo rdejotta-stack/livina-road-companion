@@ -97,7 +97,7 @@ jobs:
           echo "6e1ce909032e1afa7a88e68a3d628ecafff302bdf195befab308826c395e93b7  /tmp/vosk-model-small-pt-0.3.zip" | sha256sum --check
           unzip -q /tmp/vosk-model-small-pt-0.3.zip -d android/app/src/main/assets
           test -s "$MODEL_DIR/final.mdl"
-          printf '%s\\n' "$GITHUB_SHA" > "$MODEL_DIR/uuid"
+          printf '%s\n' "$GITHUB_SHA" > "$MODEL_DIR/uuid"
 
       - name: Gerar APK instalável
         working-directory: android
