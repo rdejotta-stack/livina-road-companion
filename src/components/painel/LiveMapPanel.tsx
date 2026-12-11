@@ -30,7 +30,7 @@ export function LiveMapPanel({
 
   return (
     <section className="glass w-full overflow-hidden rounded-[22px] p-2" aria-label="Mapa ao vivo">
-      <div className="flex h-8 items-center justify-between px-2">
+      <div className="flex h-6 items-center justify-between px-2">
         <span className="flex items-center gap-2 text-[12px] font-bold tracking-[0.16em] text-cyan">
           <MapPin className="h-4 w-4" /> MAPA AO VIVO
         </span>
@@ -38,7 +38,7 @@ export function LiveMapPanel({
           {gpsState === "ok" ? "GPS ATIVO" : gpsState === "denied" ? "GPS INDISPONÍVEL" : "AGUARDANDO GPS"}
         </span>
       </div>
-      <div className="relative h-[208px] overflow-hidden rounded-[15px] border border-cyan/30 bg-[#101b2b]">
+      <div className="relative h-[148px] overflow-hidden rounded-[15px] border border-cyan/30 bg-[#101b2b]">
         <iframe
           key={mapUrl}
           title="Mapa interativo OpenStreetMap"
@@ -53,8 +53,8 @@ export function LiveMapPanel({
           <button aria-label="Diminuir zoom do mapa" onClick={() => setZoom((z) => Math.max(11, z - 1))} className="grid h-9 w-9 place-items-center rounded-lg border border-cyan/40 bg-[#071321]/90 text-xl font-bold text-white">−</button>
         </div>
       </div>
-      <div className="mt-2 flex gap-2">
-        <button onClick={onOpenWaze} className="flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-cyan text-[14px] font-bold text-[#06111f]">
+      <div className="mt-1 flex gap-2">
+        <button onClick={onOpenWaze} className="flex h-8 flex-1 items-center justify-center gap-2 rounded-xl bg-cyan text-[14px] font-bold text-[#06111f]">
           <Navigation className="h-4 w-4" /> Waze
         </button>
         <button onClick={onOpenMaps} className="flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-cyan/40 bg-white/5 text-[14px] font-bold text-white">
