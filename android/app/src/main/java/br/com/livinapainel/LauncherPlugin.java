@@ -196,7 +196,9 @@ public class LauncherPlugin extends Plugin {
                         if (createVoiceRecognizer(keepOnDevice)) { restartVoice(); return; }
                     }
                     if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-                        restartVoice();
+                        // A longer idle window avoids repeatedly re-opening Google's
+                        // recognizer (and its audible activation tone) while the cabin is quiet.
+                        restartVoice(2500);
                         return;
                     }
                     if (++voiceErrors >= 5) {
@@ -252,8 +254,12 @@ public class LauncherPlugin extends Plugin {
     }
 
     private void restartVoice() {
+        restartVoice(900);
+    }
+
+    private void restartVoice(long delayMs) {
         voiceHandler.removeCallbacks(listenAgain);
-        if (voiceWanted && voiceForeground) voiceHandler.postDelayed(listenAgain, 900);
+        if (voiceWanted && voiceForeground) voiceHandler.postDelayed(listenAgain, delayMs);
     }
 
     private void listen() {
@@ -268,6 +274,10 @@ public class LauncherPlugin extends Plugin {
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR");
         intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());
         intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+        // Keep each listening window open longer so the speech service does not
+        // emit its activation sound over and over during normal silence.
+        intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 8000L);
+        intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 10000L);
         intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, voiceUsingOnDevice);
         try {
             recognizer.startListening(intent);
