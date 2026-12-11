@@ -69,6 +69,12 @@ export function Painel() {
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const greetedRef = useRef(false);
 
+  const notify = useCallback((m: string) => {
+    setToast(m);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 3500);
+  }, []);
+
   // Greet once after the initial load, then again whenever Android resumes
   // the existing activity after the car/head unit wakes up.
   useEffect(() => {
@@ -102,11 +108,6 @@ export function Painel() {
     return () => window.removeEventListener("livinaBack", back);
   }, []);
 
-  const notify = useCallback((m: string) => {
-    setToast(m);
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 3500);
-  }, []);
   const cockpit = useCockpit(settings, gps, now, notify, () => setView("destinations"));
   useEffect(() => {
     if (cockpit.moving && view !== "home") setView("home");

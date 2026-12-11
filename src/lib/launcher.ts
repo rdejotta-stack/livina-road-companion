@@ -124,7 +124,7 @@ export const openHomeSettings = () =>
 
 /** Greeting spoken when the panel starts: native voice in the car, browser voice in preview. */
 export function speak(text: string, voice = "grave") {
-  if (isNative()) return Launcher.speak({ text, voice }).catch(() => undefined);
+  if (isNative()) return Launcher.speak({ text, voice });
   try {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       const u = new SpeechSynthesisUtterance(text);
