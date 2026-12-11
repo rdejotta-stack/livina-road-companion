@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   apk:
-    if: github.event_name == 'workflow_dispatch' || github.ref_name == github.event.repository.default_branch || startsWith(github.ref_name, 'teste-')
+    if: github.event_name == 'workflow_dispatch' || github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -130,13 +130,12 @@ jobs:
       - name: Guardar APK da execução
         uses: actions/upload-artifact@v6
         with:
-          name: ${{ startsWith(github.ref_name, 'teste-') && 'Livina-Painel-Teste-APK' || 'Livina-Painel-APK' }}
+          name: Livina-Painel-APK
           path: apk/Livina-Painel.apk
           if-no-files-found: error
           retention-days: 90
 
       - name: Publicar APK direto em Releases
-        if: github.ref_name == github.event.repository.default_branch
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
