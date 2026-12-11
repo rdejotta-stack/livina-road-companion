@@ -29,6 +29,7 @@ interface LauncherPlugin {
   resumeVoice(): Promise<void>;
   stopVoice(): Promise<void>;
   openVoiceSettings(): Promise<void>;
+  openTtsSettings(): Promise<void>;
   addListener(event: "voiceResult", listener: (data: { text: string }) => void): Promise<PluginListenerHandle>;
   addListener(event: "voiceStatus", listener: (data: { listening: boolean; error: string }) => void): Promise<PluginListenerHandle>;
   getTravelCapabilities(): Promise<TravelCapabilities>;
@@ -153,6 +154,8 @@ export async function dialContact(name: string) {
 export const alertBeep = () => isNative() ? Launcher.beep().catch(() => undefined) : Promise.resolve();
 export const openVoiceSettings = () =>
   isNative() ? Launcher.openVoiceSettings().catch(() => undefined) : Promise.resolve();
+export const openTtsSettings = () =>
+  isNative() ? Launcher.openTtsSettings().catch(() => undefined) : Promise.resolve();
 
 export type VoicePhase = "off" | "waiting" | "listening" | "processing" | "error";
 
