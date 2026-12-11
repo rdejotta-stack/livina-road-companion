@@ -11,6 +11,7 @@ import org.vosk.android.StorageService;
 /** Offline Portuguese wake-word detector. It listens only for the activation phrase. */
 final class WakeWordEngine {
     interface Listener {
+        void onReady();
         void onWakeWord();
         void onError(String message);
     }
@@ -80,6 +81,7 @@ final class WakeWordEngine {
                 @Override public void onTimeout() {}
             });
             if (!active) throw new IllegalStateException("wake_listener_not_started");
+            if (listener != null) listener.onReady();
         } catch (Exception error) {
             active = false;
             releaseRecorder();
@@ -90,8 +92,14 @@ final class WakeWordEngine {
     private void inspect(String hypothesis) {
         if (!active || wakeReported || hypothesis == null) return;
         try {
-            String text = new JSONObject(hypothesis).optString("text", hypothesis)
-                .toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9 ]", " ").trim();
+            JSONObject result = new JSONObject(hypothesis);
+            // Vosk partial hypotheses use "partial"; final hypotheses use "text".
+            String text = result.optString("partial", "");
+            if (text.isEmpty()) text = result.optString("text", hypothesis);
+            text = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z0-9 ]", " ").trim();
             boolean hasLivina = text.matches(".*\\blivin(a|ia)\\b.*");
             boolean hasOk = text.matches(".*\\b(ok|okay|okey)\\b.*");
             if (hasLivina && hasOk) {

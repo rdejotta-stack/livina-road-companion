@@ -185,6 +185,9 @@ public class LauncherPlugin extends Plugin {
             commandListening = false;
             if (wakeWordEngine == null) wakeWordEngine = new WakeWordEngine(getContext());
             wakeWordEngine.start(new WakeWordEngine.Listener() {
+                @Override public void onReady() {
+                    if (voiceWanted && voiceForeground) voiceStatus(false, "", "waiting");
+                }
                 @Override public void onWakeWord() {
                     if (!voiceWanted || !voiceForeground) return;
                     commandListening = false;
@@ -198,7 +201,9 @@ public class LauncherPlugin extends Plugin {
                     voiceStatus(false, message);
                 }
             });
-            voiceStatus(false, "", "waiting");
+            // The detector reports "Aguardando" only after Vosk has actually
+            // opened the microphone and started receiving audio.
+            voiceStatus(false, "", "processing");
             if (call != null) call.resolve();
         } catch (Exception error) {
             voiceWanted = false;
@@ -430,17 +435,28 @@ public class LauncherPlugin extends Plugin {
             }
             try {
                 int language = tts.setLanguage(new Locale("pt", "BR"));
+                // Some head units ship Portuguese (Portugal) or generic Portuguese
+                // instead of the exact pt-BR voice. Try those before failing silently.
                 if (language < TextToSpeech.LANG_AVAILABLE) {
-                    ttsError = "A voz em português do Brasil não está instalada na central.";
+                    language = tts.setLanguage(new Locale("pt", "PT"));
+                }
+                if (language < TextToSpeech.LANG_AVAILABLE) {
+                    language = tts.setLanguage(new Locale("pt"));
+                }
+                if (language < TextToSpeech.LANG_AVAILABLE) {
+                    ttsError = "A central não tem uma voz em português instalada. Instale os dados de voz do mecanismo Texto para fala.";
                     tts.shutdown();
                     tts = null;
                     rejectQueuedSpeech(ttsError);
                     return;
                 }
+                // Route speech as navigation guidance so it uses the head unit's
+                // guidance/voice channel instead of competing with music media.
                 tts.setAudioAttributes(new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build());
+                tts.setSpeechRate(0.94f);
                 tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                     @Override public void onStart(String utteranceId) {}
                     @Override public void onDone(String utteranceId) {

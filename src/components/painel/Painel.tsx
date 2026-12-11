@@ -78,22 +78,33 @@ export function Painel() {
   // Greet once after the initial load, then again whenever Android resumes
   // the existing activity after the car/head unit wakes up.
   useEffect(() => {
-    const sayGreeting = () => {
+    const sayGreeting = async () => {
       const saved = loadSettings();
-      void speak(greeting(new Date()), saved.voice).catch(() => notify("Não consegui iniciar a voz em português. Confira a saída de voz da central."));
+      try {
+        await speak(greeting(new Date()), saved.voice);
+        return true;
+      } catch {
+        notify("A saudação não saiu. Confira se a voz em português está instalada na central.");
+        return false;
+      }
     };
     const onForeground = () => {
-      if (greetedRef.current) sayGreeting();
+      if (greetedRef.current) void sayGreeting();
     };
     window.addEventListener("livinaForeground", onForeground);
     const startup = setTimeout(() => setStarting(false), 3000);
     const greetingTimer = setTimeout(() => {
       greetedRef.current = true;
-      sayGreeting();
-      // Resume the last audio only on the initial app start.
-      const saved = loadSettings();
-      if (saved.radioOnStart) setTimeout(() => void mediaControl("play"), 6000);
-    }, 3500);
+      // Wait for the spoken greeting to finish before starting music; otherwise
+      // the startup radio can mask the welcome message on the car speakers.
+      void (async () => {
+        const spoke = await sayGreeting();
+        const saved = loadSettings();
+        if (saved.radioOnStart) {
+          setTimeout(() => void mediaControl("play"), spoke ? 900 : 2500);
+        }
+      })();
+    }, 5000);
     return () => {
       window.removeEventListener("livinaForeground", onForeground);
       clearTimeout(greetingTimer);
