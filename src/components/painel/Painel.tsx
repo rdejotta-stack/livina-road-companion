@@ -192,10 +192,10 @@ export function Painel() {
           </div>
         </div>
 
-        <div className="grid min-h-0 flex-1 grid-cols-[190px_1fr_320px] items-center gap-5 px-8">
+        <div className="grid min-h-0 flex-1 grid-cols-[170px_minmax(0,1fr)_360px] items-center gap-4 px-6">
           {/* Left: holographic speedometer */}
           <div className="flex flex-col items-center">
-            <div data-speed={cockpit.alert} className="speed-gauge relative h-[196px] w-[196px]">
+            <div data-speed={cockpit.alert} className="speed-gauge relative h-[174px] w-[174px]">
               <svg viewBox="0 0 196 196" className="absolute inset-0">
                 <circle cx="98" cy="98" r="82" fill="none" stroke="var(--cyan)" strokeOpacity="0.14" strokeWidth="10" strokeDasharray={`${arc} ${C}`} transform="rotate(135 98 98)" strokeLinecap="round" />
                 <circle cx="98" cy="98" r="82" fill="none" stroke="var(--speed-color)" strokeWidth="10" strokeDasharray={`${lit} ${C}`} transform="rotate(135 98 98)" strokeLinecap="round" style={{ filter: "drop-shadow(0 0 6px var(--speed-color))", transition: "stroke-dasharray .6s" }} />
@@ -203,7 +203,7 @@ export function Painel() {
               </svg>
               <div className="absolute inset-0 grid place-items-center text-center">
                 <div>
-                  <div className="font-display text-[56px] leading-none font-black">{gps.speed}</div>
+                  <div className="font-display text-[50px] leading-none font-black">{gps.speed}</div>
                   <div className="mt-1 text-[15px] font-semibold tracking-[0.2em] text-cyan">KM/H</div>
                 </div>
               </div>
@@ -218,13 +218,13 @@ export function Painel() {
           </div>
 
           {/* Center: 3D car on holo ring */}
-          <div className="relative flex h-full flex-col items-center justify-end pb-6" style={{ perspective: "900px" }}>
-            <div className="absolute bottom-[34px] h-[96px] w-[400px] rounded-[50%] border-2 border-cyan" style={{ boxShadow: "0 0 40px var(--cyan), inset 0 0 40px var(--cyan)", opacity: 0.85, animation: "ring-pulse 3s ease-in-out infinite" }} />
-            <div className="absolute bottom-[54px] h-[60px] w-[310px] rounded-[50%] border border-blue/60" />
+          <div className="relative flex h-full min-w-0 flex-col items-center justify-center pb-3" style={{ perspective: "900px" }}>
+            <div className="absolute bottom-[42px] h-[76px] w-[340px] rounded-[50%] border-2 border-cyan" style={{ boxShadow: "0 0 40px var(--cyan), inset 0 0 40px var(--cyan)", opacity: 0.85, animation: "ring-pulse 3s ease-in-out infinite" }} />
+            <div className="absolute bottom-[58px] h-[48px] w-[270px] rounded-[50%] border border-blue/60" />
             <button
               onClick={openSettings}
               aria-label="Livina X-Gear prata"
-              className="relative mb-[18px] h-[250px] w-[444px]"
+              className="relative mb-[12px] h-[218px] w-full max-w-[390px]"
               style={{ ["--ry" as string]: `${turn}deg`, animation: "car-float 5s ease-in-out infinite", transformStyle: "preserve-3d", transition: "transform .8s" }}
             >
               <img
@@ -279,12 +279,12 @@ export function Painel() {
           </div>
         </div>
 
-        <div className="quick-destinations mx-auto mb-2 flex gap-3">{DESTINATIONS.map((name, index) => {
+        <div className="quick-destinations mx-auto mb-1 flex gap-3">{DESTINATIONS.map((name, index) => {
           const Icon = [Home, BriefcaseBusiness, GraduationCap][index] ?? Home;
           return <Button key={name} variant="outline" className="h-11 w-[152px] gap-2 text-[17px]" onClick={() => void cockpit.runDestination(name)}><Icon />{name}</Button>;
         })}</div>
         {/* Floating glass dock */}
-        <div className="home-dock glass mx-auto mb-5 flex gap-1 rounded-[28px] p-2">
+        <div className="home-dock glass mx-auto mb-3 flex gap-1 rounded-[24px] p-1.5">
           {dock.map(({ label, Icon, tint, run }) => (
             <button
               key={label}
