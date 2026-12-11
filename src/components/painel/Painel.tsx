@@ -67,19 +67,32 @@ export function Painel() {
   const [turn, setTurn] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const greetedRef = useRef(false);
 
-  // Speak after the startup overlay finishes. Do not use a module-level
-  // "already greeted" flag: React can replay effects during startup and cancel
-  // the first timer, which previously suppressed the greeting completely.
+  // Greet once after the initial load, then again whenever Android resumes
+  // the existing activity after the car/head unit wakes up.
   useEffect(() => {
-    const startup = setTimeout(() => setStarting(false), 3000);
-    const greetingTimer = setTimeout(() => {
+    const sayGreeting = () => {
       const saved = loadSettings();
       void speak(greeting(new Date(), saved.family.trim() || "Santos"), saved.voice);
-      // Car turned on: resume the radio/last audio without leaving the panel.
+    };
+    const onForeground = () => {
+      if (greetedRef.current) sayGreeting();
+    };
+    window.addEventListener("livinaForeground", onForeground);
+    const startup = setTimeout(() => setStarting(false), 3000);
+    const greetingTimer = setTimeout(() => {
+      greetedRef.current = true;
+      sayGreeting();
+      // Resume the last audio only on the initial app start.
+      const saved = loadSettings();
       if (saved.radioOnStart) setTimeout(() => void mediaControl("play"), 6000);
     }, 3500);
-    return () => { clearTimeout(greetingTimer); clearTimeout(startup); };
+    return () => {
+      window.removeEventListener("livinaForeground", onForeground);
+      clearTimeout(greetingTimer);
+      clearTimeout(startup);
+    };
   }, []);
 
   // Android Back / Home button closes any open screen (sent by MainActivity).
