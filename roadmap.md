@@ -18,3 +18,10 @@
 - [x] Melhorar Ok Livina: idioma pt-BR explícito, estados ouvindo/entendendo/aguardando, confirmação do comando e intervalo maior entre tentativas sem fala.
 - [x] Deixar a gaveta de aplicativos mais leve: busca, carregamento progressivo em blocos, ícones menores e rolagem otimizada.
 - [ ] Validar reconhecimento e fluidez na central física — depende do APK instalado e do microfone da unidade.
+
+
+## Voice output reliability (2026-12-11)
+- Startup and command speech now wait for Android TextToSpeech completion instead of reporting success immediately.
+- Brazilian Portuguese is required explicitly; missing language data produces a visible error rather than silently switching to an unrelated default voice.
+- Spoken confirmations are neutral and do not assume which family member is driving.
+- True hands-free `Ok Livina` detection remains pending a custom wake-word model and Picovoice AccessKey; do not represent the existing Android SpeechRecognizer retry loop as a wake-word engine.

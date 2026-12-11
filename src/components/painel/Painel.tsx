@@ -74,7 +74,7 @@ export function Painel() {
   useEffect(() => {
     const sayGreeting = () => {
       const saved = loadSettings();
-      void speak(greeting(new Date(), saved.family.trim() || "Santos"), saved.voice);
+      void speak(greeting(new Date()), saved.voice).catch(() => notify("Não consegui iniciar a voz em português. Confira a saída de voz da central."));
     };
     const onForeground = () => {
       if (greetedRef.current) sayGreeting();
@@ -93,7 +93,7 @@ export function Painel() {
       clearTimeout(greetingTimer);
       clearTimeout(startup);
     };
-  }, []);
+  }, [notify]);
 
   // Android Back / Home button closes any open screen (sent by MainActivity).
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { dialContact, alertBeep, listenVoice, navigateTo, openApp } from "@/lib/launcher";
+import { dialContact, alertBeep, listenVoice, navigateTo, openApp, speak } from "@/lib/launcher";
 import { isMoving, isNight, navigationUrl, parseVoiceCommand, reminderDue, speedAlert, type DestinationName } from "@/lib/cockpit";
 import { useRouteWeather } from "@/lib/route-weather";
 import type { Settings } from "@/lib/settings";
@@ -36,26 +36,36 @@ export function useCockpit(settings: Settings, gps: { speed: number; coords: { l
         const commandText = normalized.replace(/^\s*(?:(?:ok|okay|ei|hey|ola)\s+)?livin(?:a|ia)\b[\s,]*/i, "").trim();
         if (wake && !commandText) {
           voiceArmedUntil.current = Date.now() + 10000;
-          current.current.notify("Estou ouvindo. Diga, por exemplo: abre Spotify, abre Waze ou leva para casa.");
+          current.current.notify("Estou ouvindo. Pode falar.");
+          void speak("Estou ouvindo. Pode falar.");
           return;
         }
         voiceArmedUntil.current = Date.now() + 10000;
         const command = parseVoiceCommand(text);
         if (!command) {
-          current.current.notify(`Ouvi "${text}", mas não reconheci. Tente: "Ok Livina, abre Spotify".`);
+          current.current.notify("Não reconheci o comando. Pode repetir.");
+          void speak("Desculpe, não entendi o comando. Pode repetir?");
           return;
         }
         voiceArmedUntil.current = 0;
         if (command.kind === "destination") {
           current.current.notify(`Preparando rota para ${command.destination}.`);
+          void speak(`Com certeza. Preparando a rota para ${command.destination}.`);
           void destinationRunner.current(command.destination);
         } else if (command.kind === "contact") {
           current.current.notify(`Abrindo discador para ${command.name}.`);
+          void speak("Certo. Abrindo o discador.");
           void dialContact(command.name).catch((e: unknown) => current.current.notify(e instanceof Error ? e.message : "Não foi possível abrir o contato"));
         } else {
           const appLabel = command.app === "music" ? "Spotify" : command.app === "video" ? "YouTube" : "Waze";
           void openApp(current.current.settings.dock[command.app], false).then((result) => {
-            current.current.notify(result.ok ? `Abrindo ${appLabel}.` : result.reason);
+            if (result.ok) {
+              current.current.notify(`Abrindo ${appLabel}.`);
+              void speak(`Com certeza. Abrindo ${appLabel}.`);
+            } else {
+              current.current.notify(result.reason);
+              void speak(`Não consegui abrir ${appLabel}.`);
+            }
           });
         }
       }, (active, error, phase) => {
