@@ -80,8 +80,17 @@ jobs:
       - name: Conferir regras do painel
         run: bun run test --maxWorkers=2
 
+      - name: Conferir identidade do aplicativo antes da sincronização
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; const c=fs.readFileSync("capacitor.config.ts","utf8"); if (!c.includes("appId: \\\"br.com.livinapainel\\\"") || c.includes("br.com.livinapainel.teste")) process.exit(1);'
+
       - name: Montar painel offline e sincronizar Android
         run: bun run android
+
+      - name: Conferir identidade dentro do APK antes de assinar
+        shell: bash
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; const p="android/app/src/main/assets/capacitor.config.json"; const c=JSON.parse(fs.readFileSync(p,"utf8")); if(c.appId!=="br.com.livinapainel" || c.appName!=="Livina Painel") { console.error(c); process.exit(1); }'
 
       - name: Conferir tela offline
         run: test -s android/app/src/main/assets/public/index.html
