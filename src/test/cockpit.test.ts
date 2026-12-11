@@ -20,6 +20,11 @@ describe("Ok Livina commands", () => {
   it("opens the selected music app for Spotify", () => expect(parseVoiceCommand("Ok Livina, toca Spotify")).toEqual({ kind: "app", app: "music" }));
   it("routes home", () => expect(parseVoiceCommand("Ok Livina, leva pra casa")).toEqual({ kind: "destination", destination: "Casa" }));
   it("uses Maria as a contact, not a package", () => expect(parseVoiceCommand("Ok Livina, liga pra Maria")).toEqual({ kind: "contact", name: "Maria" }));
+  it("opens apps from natural Portuguese phrases", () => {
+    expect(parseVoiceCommand("Ok Livina, abre o Spotify")).toEqual({ kind: "app", app: "music" });
+    expect(parseVoiceCommand("por favor, abrir o YouTube")).toEqual({ kind: "app", app: "video" });
+    expect(parseVoiceCommand("iniciar Waze")).toEqual({ kind: "app", app: "nav" });
+  });
   it("ignores unknown commands", () => expect(parseVoiceCommand("bom dia")).toBeNull());
 });
 describe("night and driving policies", () => {

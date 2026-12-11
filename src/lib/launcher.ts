@@ -153,10 +153,12 @@ export const alertBeep = () => isNative() ? Launcher.beep().catch(() => undefine
 export const openVoiceSettings = () =>
   isNative() ? Launcher.openVoiceSettings().catch(() => undefined) : Promise.resolve();
 
-export async function listenVoice(onText: (text: string) => void, onStatus: (listening: boolean, error: string) => void) {
+export type VoicePhase = "off" | "waiting" | "listening" | "processing" | "error";
+
+export async function listenVoice(onText: (text: string) => void, onStatus: (listening: boolean, error: string, phase?: VoicePhase) => void) {
   if (!isNative()) throw new Error("Ok Livina disponível no APK, com microfone autorizado.");
   const result = await Launcher.addListener("voiceResult", (event) => onText(event.text));
-  const status = await Launcher.addListener("voiceStatus", (event) => onStatus(event.listening, event.error));
+  const status = await Launcher.addListener("voiceStatus", (event) => onStatus(event.listening, event.error, event.phase));
   try {
     await Launcher.startVoice();
   } catch (error) {

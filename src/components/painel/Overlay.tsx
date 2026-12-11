@@ -14,14 +14,14 @@ export function Overlay({ title, onClose, children }: { title: string; onClose: 
           <X className="h-6 w-6 text-silver" strokeWidth={1.4} />
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto scrollbar-none">{children}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-none" style={{ WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", touchAction: "pan-y" }}>{children}</div>
     </div>
   );
 }
 
 export function AppTile({ label, icon, fallback, onClick }: { label: string; icon?: string | undefined; fallback?: ReactNode; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="flex h-[112px] flex-col items-center justify-center gap-2 glass rounded-[24px] px-2 active:bg-accent">
+    <button onClick={onClick} style={{ contentVisibility: "auto", containIntrinsicSize: "112px" }} className="flex h-[112px] flex-col items-center justify-center gap-2 glass rounded-[24px] px-2 active:bg-accent">
       {icon ? (
         <img src={icon} alt="" loading="lazy" decoding="async" className="h-12 w-12" />
       ) : (

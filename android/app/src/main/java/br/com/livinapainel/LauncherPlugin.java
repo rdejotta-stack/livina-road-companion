@@ -175,11 +175,11 @@ public class LauncherPlugin extends Plugin {
                 return false;
             }
             recognizer.setRecognitionListener(new RecognitionListener() {
-                public void onReadyForSpeech(Bundle b) { voiceStatus(true, ""); }
-                public void onBeginningOfSpeech() {}
+                public void onReadyForSpeech(Bundle b) { voiceStatus(true, "", "listening"); }
+                public void onBeginningOfSpeech() { voiceStatus(true, "", "listening"); }
                 public void onRmsChanged(float rms) {}
                 public void onBufferReceived(byte[] b) {}
-                public void onEndOfSpeech() { voiceStatus(false, ""); }
+                public void onEndOfSpeech() { voiceStatus(false, "", "processing"); }
                 public void onError(int error) {
                     voiceStatus(false, "");
                     if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
@@ -196,9 +196,9 @@ public class LauncherPlugin extends Plugin {
                         if (createVoiceRecognizer(keepOnDevice)) { restartVoice(); return; }
                     }
                     if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-                        // A longer idle window avoids repeatedly re-opening Google's
-                        // recognizer (and its audible activation tone) while the cabin is quiet.
-                        restartVoice(2500);
+                        // Back off longer during silence to reduce repeated service activation tones.
+                        voiceStatus(false, "", "waiting");
+                        restartVoice(4500);
                         return;
                     }
                     if (++voiceErrors >= 5) {
@@ -216,7 +216,8 @@ public class LauncherPlugin extends Plugin {
                         event.put("text", words.get(0));
                         notifyListeners("voiceResult", event);
                     }
-                    restartVoice();
+                    voiceStatus(false, "", "waiting");
+                    restartVoice(1400);
                 }
                 public void onPartialResults(Bundle b) {}
                 public void onEvent(int type, Bundle b) {}
@@ -247,9 +248,14 @@ public class LauncherPlugin extends Plugin {
     }
 
     private void voiceStatus(boolean listening, String error) {
+        voiceStatus(listening, error, listening ? "listening" : "waiting");
+    }
+
+    private void voiceStatus(boolean listening, String error, String phase) {
         JSObject event = new JSObject();
         event.put("listening", listening);
         event.put("error", error);
+        event.put("phase", phase);
         notifyListeners("voiceStatus", event);
     }
 
@@ -272,6 +278,7 @@ public class LauncherPlugin extends Plugin {
         Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR");
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "pt-BR");
         intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());
         intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
         // Keep each listening window open longer so the speech service does not
@@ -280,6 +287,7 @@ public class LauncherPlugin extends Plugin {
         intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 10000L);
         intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, voiceUsingOnDevice);
         try {
+            voiceStatus(false, "", "waiting");
             recognizer.startListening(intent);
         } catch (Exception e) {
             if (voiceUsingOnDevice && !voiceFallbackUsed) {
@@ -544,7 +552,7 @@ public class LauncherPlugin extends Plugin {
     }
 
     private static String drawableToDataUrl(Drawable d) {
-        int size = 64;
+        int size = 48;
         Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bmp);
         d.setBounds(0, 0, size, size);

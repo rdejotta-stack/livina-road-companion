@@ -15,3 +15,6 @@
 - [x] Solicitar uma única vez a escolha do painel como tela inicial no Android.
 - [x] Documentar instalação e download em português.
 - [ ] Confirmar a primeira geração real do APK e abertura na central — depende da execução no GitHub e do aparelho do usuário.
+- [x] Melhorar Ok Livina: idioma pt-BR explícito, estados ouvindo/entendendo/aguardando, confirmação do comando e intervalo maior entre tentativas sem fala.
+- [x] Deixar a gaveta de aplicativos mais leve: busca, carregamento progressivo em blocos, ícones menores e rolagem otimizada.
+- [ ] Validar reconhecimento e fluidez na central física — depende do APK instalado e do microfone da unidade.

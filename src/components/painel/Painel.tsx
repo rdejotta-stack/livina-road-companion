@@ -172,7 +172,8 @@ export function Painel() {
             <Bluetooth className="h-5 w-5" strokeWidth={1.8} />
             <Wifi className="h-5 w-5" strokeWidth={1.8} />
             <Navigation className={`h-5 w-5 ${gps.state === "denied" ? "opacity-30" : ""}`} strokeWidth={1.8} />
-            <Button variant="ghost" size="icon" title={cockpit.listening ? "Ok Livina ouvindo" : "Ajustar voz"} aria-label="Ajustar voz" onClick={openSettings}><Mic className={cockpit.listening ? "voice-listening" : "opacity-50"} /></Button>
+            {settings.voiceEnabled && <span className="max-w-[112px] truncate text-[11px] font-semibold uppercase tracking-wide text-mist" aria-live="polite">{cockpit.voicePhase === "listening" ? "Ouvindo" : cockpit.voicePhase === "processing" ? "Entendendo" : cockpit.voicePhase === "error" ? "Voz indisponível" : "Aguardando"}</span>}
+            <Button variant="ghost" size="icon" title={cockpit.listening ? "Ok Livina ouvindo" : "Configurar voz"} aria-label="Configurar voz" onClick={openSettings}><Mic className={cockpit.listening ? "voice-listening" : settings.voiceEnabled ? "text-cyan opacity-70" : "opacity-50"} /></Button>
             <Button variant="ghost" size="icon" className="parked-detail" title="Diário de viagens" aria-label="Diário de viagens" onClick={() => setView("diary")}><NotebookPen /></Button>
             <Button variant="ghost" size="icon" title="Configurações" aria-label="Configurações" onClick={openSettings}><SettingsIcon /></Button>
           </div>

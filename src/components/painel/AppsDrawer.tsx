@@ -1,4 +1,6 @@
-import { Map, Music, Navigation, Phone, Radio, Settings as Gear, Youtube } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Map, Music, Navigation, Phone, Radio, Search, Settings as Gear, Youtube } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Overlay, AppTile } from "./Overlay";
 import { useApps } from "./useApps";
 import type { Settings } from "@/lib/settings";
@@ -7,7 +9,12 @@ type Props = { settings: Settings; onLaunch: (pkg: string, label: string) => voi
 
 export function AppsDrawer({ settings, onLaunch, onSettings, onClose }: Props) {
   const { apps, error, native } = useApps(true);
-  const icon = (pkg: string) => apps?.find((a) => a.packageName === pkg)?.icon;
+  const [query, setQuery] = useState("");
+  const [visibleCount, setVisibleCount] = useState(18);
+  const icons = useMemo(() => new Map((apps ?? []).map((app) => [app.packageName, app.icon])), [apps]);
+  const icon = (pkg: string) => icons.get(pkg);
+  const filteredApps = useMemo(() => (apps ?? []).filter((app) => app.label.toLocaleLowerCase("pt-BR").includes(query.trim().toLocaleLowerCase("pt-BR"))), [apps, query]);
+  useEffect(() => setVisibleCount(18), [query]);
   const s = { strokeWidth: 1.3, className: "h-6 w-6" };
   return (
     <Overlay title="Apps" onClose={onClose}>
@@ -35,11 +42,27 @@ export function AppsDrawer({ settings, onLaunch, onSettings, onClose }: Props) {
       ) : !apps ? (
         <p className="text-[15px] font-light text-silver">Carregando apps…</p>
       ) : (
-        <div className="grid grid-cols-6 gap-4">
-          {apps.map((a) => (
-            <AppTile key={a.packageName} label={a.label} icon={a.icon} onClick={() => onLaunch(a.packageName, a.label)} />
-          ))}
-        </div>
+        <>
+          <label className="mb-4 flex h-12 items-center gap-3 rounded-xl border border-line bg-popover px-4 text-mist">
+            <Search className="h-5 w-5 shrink-0" />
+            <input aria-label="Buscar aplicativo" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar aplicativo..." className="h-full min-w-0 flex-1 bg-transparent text-[17px] text-foreground outline-none placeholder:text-mist" />
+          </label>
+          {filteredApps.length === 0 ? (
+            <p className="py-6 text-center text-[16px] text-mist">Nenhum aplicativo encontrado.</p>
+          ) : (
+            <div className="grid grid-cols-6 gap-4">
+              {filteredApps.slice(0, visibleCount).map((a) => (
+                <AppTile key={a.packageName} label={a.label} icon={a.icon} onClick={() => onLaunch(a.packageName, a.label)} />
+              ))}
+            </div>
+          )}
+          {filteredApps.length > visibleCount && (
+            <Button variant="outline" className="mt-5 h-12 w-full text-[16px]" onClick={() => setVisibleCount((count) => count + 18)}>
+              Mostrar mais {Math.min(18, filteredApps.length - visibleCount)} aplicativos
+            </Button>
+          )}
+          <p className="mt-3 text-center text-[13px] text-mist">{Math.min(visibleCount, filteredApps.length)} de {filteredApps.length} aplicativos</p>
+        </>
       )}
     </Overlay>
   );

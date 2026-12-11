@@ -7,6 +7,7 @@ import type { Settings } from "@/lib/settings";
 export function useCockpit(settings: Settings, gps: { speed: number; coords: { lat: number; lon: number } | null }, now: Date | null, notify: (message: string) => void, configureDestination: () => void) {
   const [destination, setDestination] = useState<DestinationName>("Casa");
   const [listening, setListening] = useState(false);
+  const [voicePhase, setVoicePhase] = useState<"off" | "waiting" | "listening" | "processing" | "error">("off");
   const lastBeep = useRef(0);
   const voiceArmedUntil = useRef(0);
   const current = useRef({ settings, notify, configureDestination });
@@ -24,29 +25,51 @@ export function useCockpit(settings: Settings, gps: { speed: number; coords: { l
     if (Date.now() - lastBeep.current >= 30000) { lastBeep.current = Date.now(); void alertBeep(); }
   }, [alert, gps.speed]);
   useEffect(() => {
-    if (!settings.voiceEnabled) { setListening(false); return; }
+    if (!settings.voiceEnabled) { setListening(false); setVoicePhase("off"); return; }
     let cancelled = false;
     let stop: (() => void) | undefined;
     void listenVoice((text) => {
-        const normalized = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        setVoicePhase("processing");
+        const normalized = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
         const wake = /(?:ok(?:ay)?|o\s+que|ei|hey|ola)?[\s,]*livin(?:a|ia)\b/i.test(normalized);
         if (!wake && Date.now() > voiceArmedUntil.current) return;
+        const commandText = normalized.replace(/^\s*(?:(?:ok|okay|ei|hey|ola)\s+)?livin(?:a|ia)\b[\s,]*/i, "").trim();
+        if (wake && !commandText) {
+          voiceArmedUntil.current = Date.now() + 10000;
+          current.current.notify("Estou ouvindo. Diga, por exemplo: abre Spotify, abre Waze ou leva para casa.");
+          return;
+        }
         voiceArmedUntil.current = Date.now() + 10000;
         const command = parseVoiceCommand(text);
         if (!command) {
-          current.current.notify(`Ouvi "${text}", mas não reconheci o comando. Tente: "Ok Livina, abre Spotify".`);
+          current.current.notify(`Ouvi "${text}", mas não reconheci. Tente: "Ok Livina, abre Spotify".`);
           return;
         }
         voiceArmedUntil.current = 0;
-        if (command.kind === "destination") void destinationRunner.current(command.destination);
-        else if (command.kind === "contact") void dialContact(command.name).catch((e: unknown) => current.current.notify(e instanceof Error ? e.message : "Não foi possível abrir o contato"));
-        else void openApp(current.current.settings.dock[command.app], false).then((result) => { if (!result.ok) current.current.notify(result.reason); });
-      }, (active, error) => { if (!cancelled) { setListening(active); if (error) current.current.notify(error); } })
+        if (command.kind === "destination") {
+          current.current.notify(`Preparando rota para ${command.destination}.`);
+          void destinationRunner.current(command.destination);
+        } else if (command.kind === "contact") {
+          current.current.notify(`Abrindo discador para ${command.name}.`);
+          void dialContact(command.name).catch((e: unknown) => current.current.notify(e instanceof Error ? e.message : "Não foi possível abrir o contato"));
+        } else {
+          const appLabel = command.app === "music" ? "Spotify" : command.app === "video" ? "YouTube" : "Waze";
+          void openApp(current.current.settings.dock[command.app], false).then((result) => {
+            current.current.notify(result.ok ? `Abrindo ${appLabel}.` : result.reason);
+          });
+        }
+      }, (active, error, phase) => {
+        if (!cancelled) {
+          setListening(active);
+          setVoicePhase(error ? "error" : phase ?? (active ? "listening" : "waiting"));
+          if (error) current.current.notify(error);
+        }
+      })
         .then((cleanup) => { if (cancelled) cleanup(); else stop = cleanup; })
         .catch((error: unknown) => { if (!cancelled) current.current.notify(error instanceof Error ? error.message : "Reconhecimento indisponível"); });
     return () => { cancelled = true; stop?.(); };
   }, [settings.voiceEnabled]);
   const forecast = useRouteWeather(gps.coords, settings.destinations[destination], destination);
   const reminders = now ? settings.reminders.filter((r) => reminderDue(r, now, settings.odometer)) : [];
-  return { night: !!now && settings.autoNight && isNight(now, gps.coords), moving: isMoving(gps.speed), alert, listening, forecast, reminders, runDestination };
+  return { night: !!now && settings.autoNight && isNight(now, gps.coords), moving: isMoving(gps.speed), alert, listening, voicePhase, forecast, reminders, runDestination };
 }
