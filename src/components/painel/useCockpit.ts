@@ -37,34 +37,34 @@ export function useCockpit(settings: Settings, gps: { speed: number; coords: { l
         if (wake && !commandText) {
           voiceArmedUntil.current = Date.now() + 10000;
           current.current.notify("Estou ouvindo. Pode falar.");
-          void speak("Estou ouvindo. Pode falar.");
+          void speak("Estou ouvindo. Pode falar.").catch(() => undefined);
           return;
         }
         voiceArmedUntil.current = Date.now() + 10000;
         const command = parseVoiceCommand(text);
         if (!command) {
           current.current.notify("Não reconheci o comando. Pode repetir.");
-          void speak("Desculpe, não entendi o comando. Pode repetir?");
+          void speak("Desculpe, não entendi o comando. Pode repetir?").catch(() => undefined);
           return;
         }
         voiceArmedUntil.current = 0;
         if (command.kind === "destination") {
           current.current.notify(`Preparando rota para ${command.destination}.`);
-          void speak(`Com certeza. Preparando a rota para ${command.destination}.`);
+          void speak(`Com certeza. Preparando a rota para ${command.destination}.`).catch(() => undefined);
           void destinationRunner.current(command.destination);
         } else if (command.kind === "contact") {
           current.current.notify(`Abrindo discador para ${command.name}.`);
-          void speak("Certo. Abrindo o discador.");
+          void speak("Certo. Abrindo o discador.").catch(() => undefined);
           void dialContact(command.name).catch((e: unknown) => current.current.notify(e instanceof Error ? e.message : "Não foi possível abrir o contato"));
         } else {
           const appLabel = command.app === "music" ? "Spotify" : command.app === "video" ? "YouTube" : "Waze";
           void openApp(current.current.settings.dock[command.app], false).then((result) => {
             if (result.ok) {
               current.current.notify(`Abrindo ${appLabel}.`);
-              void speak(`Com certeza. Abrindo ${appLabel}.`);
+              void speak(`Com certeza. Abrindo ${appLabel}.`).catch(() => undefined);
             } else {
               current.current.notify(result.reason);
-              void speak(`Não consegui abrir ${appLabel}.`);
+              void speak(`Não consegui abrir ${appLabel}.`).catch(() => undefined);
             }
           });
         }
