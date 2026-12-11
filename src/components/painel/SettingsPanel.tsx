@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { Overlay, AppTile } from "./Overlay";
 import { useApps } from "./useApps";
-import { KNOWN_APPS, openHomeSettings, openMediaPermission, isNative, type InstalledApp } from "@/lib/launcher";
+import { KNOWN_APPS, openHomeSettings, openMediaPermission, openTtsSettings, isNative, type InstalledApp } from "@/lib/launcher";
 import { resetTrip } from "@/lib/trip";
 import type { DockSlot, Settings } from "@/lib/settings";
 import { PersonalSettings } from "./PersonalSettings";
@@ -111,6 +111,7 @@ export function SettingsPanel({ settings, update, onClose, notify }: { settings:
           <Section title="Central">
             <Row label="Usar como tela inicial" value="Abre o painel quando a central liga" action="Definir" onClick={() => (isNative() ? void openHomeSettings() : notify("Disponível na central"))} />
             <Row label="Música no painel" value="Permite mostrar a faixa tocando" action="Permitir" onClick={() => (isNative() ? void openMediaPermission() : notify("Disponível na central"))} />
+            <Row label="Voz em português" value="Instalar ou configurar a voz da saudação" action="Configurar" onClick={() => (isNative() ? void openTtsSettings() : notify("Disponível na central"))} />
           </Section>
         </div>
       </div>
