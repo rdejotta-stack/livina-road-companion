@@ -25,9 +25,9 @@ describe("painel rules", () => {
     expect(speedFraction(0)).toBe(0);
   });
   it("greets by time of day", () => {
-    expect(greeting(new Date(2026, 0, 1, 8))).toMatch(/^Bom dia, família Santos/);
-    expect(greeting(new Date(2026, 0, 1, 14))).toMatch(/^Boa tarde, família Santos/);
-    expect(greeting(new Date(2026, 0, 1, 21))).toMatch(/^Boa noite, família Santos/);
+    expect(greeting(new Date(2026, 0, 1, 8))).toMatch(/^Bom dia\./);
+    expect(greeting(new Date(2026, 0, 1, 14))).toMatch(/^Boa tarde\./);
+    expect(greeting(new Date(2026, 0, 1, 21))).toMatch(/^Boa noite\./);
     expect(greeting(new Date(2026, 0, 1, 3))).toMatch(/^Boa noite/);
   });
 });
