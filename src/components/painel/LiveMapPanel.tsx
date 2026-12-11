@@ -57,7 +57,7 @@ export function LiveMapPanel({
         <button onClick={onOpenWaze} className="flex h-8 flex-1 items-center justify-center gap-2 rounded-xl bg-cyan text-[14px] font-bold text-[#06111f]">
           <Navigation className="h-4 w-4" /> Waze
         </button>
-        <button onClick={onOpenMaps} className="flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-cyan/40 bg-white/5 text-[14px] font-bold text-white">
+        <button onClick={onOpenMaps} className="flex h-8 flex-1 items-center justify-center gap-2 rounded-xl border border-cyan/40 bg-white/5 text-[14px] font-bold text-white">
           <LocateFixed className="h-4 w-4" /> Maps
         </button>
       </div>

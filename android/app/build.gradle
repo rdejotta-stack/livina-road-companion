@@ -4,7 +4,7 @@ android {
     namespace "br.com.livinapainel"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "br.com.livinapainel"
+        applicationId "br.com.livinapainel.teste"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // CI gives each downloaded APK an increasing version for in-place updates.
