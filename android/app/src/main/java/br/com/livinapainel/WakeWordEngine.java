@@ -24,6 +24,7 @@ final class WakeWordEngine {
     private Recognizer recognizer;
     private Listener listener;
     private boolean loading;
+    private boolean requested;
     private boolean active;
     private boolean wakeReported;
 
@@ -33,6 +34,7 @@ final class WakeWordEngine {
 
     void start(Listener listener) {
         this.listener = listener;
+        requested = true;
         if (active) return;
         if (model != null) {
             startRecognition();
@@ -44,7 +46,7 @@ final class WakeWordEngine {
             loaded -> {
                 loading = false;
                 model = loaded;
-                startRecognition();
+                if (requested) startRecognition();
             },
             error -> {
                 loading = false;
@@ -56,9 +58,14 @@ final class WakeWordEngine {
     }
 
     private void startRecognition() {
-        if (active || model == null) return;
+        if (active || model == null || !requested) return;
         try {
-            recognizer = new Recognizer(model, 16000.0f, WAKE_GRAMMAR);
+            try {
+                recognizer = new Recognizer(model, 16000.0f, WAKE_GRAMMAR);
+            } catch (Exception unsupportedGrammar) {
+                // Some compact language models do not expose dynamic grammar support.
+                recognizer = new Recognizer(model, 16000.0f);
+            }
             speechService = new SpeechService(recognizer, 16000.0f);
             wakeReported = false;
             active = speechService.startListening(new RecognitionListener() {
@@ -89,6 +96,7 @@ final class WakeWordEngine {
             boolean hasOk = text.matches(".*\\b(ok|okay|okey)\\b.*");
             if (hasLivina && hasOk) {
                 wakeReported = true;
+                requested = false;
                 active = false;
                 releaseRecorder();
                 if (listener != null) listener.onWakeWord();
@@ -99,6 +107,7 @@ final class WakeWordEngine {
     }
 
     void stop() {
+        requested = false;
         active = false;
         wakeReported = false;
         releaseRecorder();
