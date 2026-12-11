@@ -36,6 +36,10 @@ import android.view.KeyEvent;
 
 import androidx.core.app.NotificationManagerCompat;
 
+import org.vosk.Model;
+import org.vosk.Recognizer;
+import org.vosk.android.SpeechService;
+import org.vosk.android.StorageService;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -82,13 +86,14 @@ public class LauncherPlugin extends Plugin {
         }
     }
     private SpeechRecognizer recognizer = null;
+    private WakeWordEngine wakeWordEngine = null;
+    private boolean commandListening = false;
     private boolean voiceWanted = false;
     private boolean voiceForeground = true;
     private int voiceErrors = 0;
     private boolean voiceUsingOnDevice = false;
     private boolean voiceFallbackUsed = false;
     private final Handler voiceHandler = new Handler(Looper.getMainLooper());
-    private final Runnable listenAgain = () -> listen();
 
     @PluginMethod
     public void openNavigation(PluginCall call) {
@@ -158,20 +163,64 @@ public class LauncherPlugin extends Plugin {
     private void microphoneGranted(PluginCall call) {
         if (getPermissionState("microphone") != PermissionState.GRANTED) { call.reject("microphone_denied"); return; }
         getActivity().runOnUiThread(() -> {
-            boolean standardAvailable = SpeechRecognizer.isRecognitionAvailable(getContext());
-            boolean onDeviceAvailable = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext());
-            if (!standardAvailable && !onDeviceAvailable) { call.reject("voice_unavailable"); return; }
             voiceWanted = true;
+            voiceForeground = true;
             voiceErrors = 0;
             voiceFallbackUsed = false;
-            if (!createVoiceRecognizer(true)) {
-                voiceWanted = false;
-                call.reject("voice_unavailable");
-                return;
-            }
-            listen();
-            call.resolve();
+            startWakeWordDetection(call);
         });
+    }
+
+    private void startWakeWordDetection(PluginCall call) {
+        if (!voiceWanted || !voiceForeground) {
+            if (call != null) call.reject("voice_not_active");
+            return;
+        }
+        try {
+            if (recognizer != null) {
+                try { recognizer.cancel(); recognizer.destroy(); } catch (Exception ignored) {}
+                recognizer = null;
+            }
+            commandListening = false;
+            if (wakeWordEngine == null) wakeWordEngine = new WakeWordEngine(getContext());
+            wakeWordEngine.start(new WakeWordEngine.Listener() {
+                @Override public void onWakeWord() {
+                    if (!voiceWanted || !voiceForeground) return;
+                    commandListening = false;
+                    voiceStatus(false, "", "processing");
+                    JSObject event = new JSObject();
+                    event.put("text", "Ok Livina");
+                    notifyListeners("voiceResult", event);
+                }
+                @Override public void onError(String message) {
+                    voiceWanted = false;
+                    voiceStatus(false, message);
+                }
+            });
+            voiceStatus(false, "", "waiting");
+            if (call != null) call.resolve();
+        } catch (Exception error) {
+            voiceWanted = false;
+            if (call != null) call.reject("wake_word_unavailable");
+            voiceStatus(false, "Não foi possível preparar o reconhecimento local da palavra Ok Livina.");
+        }
+    }
+
+    @PluginMethod
+    public void resumeVoice(PluginCall call) {
+        if (!voiceWanted || !voiceForeground) { call.reject("voice_not_active"); return; }
+        if (wakeWordEngine != null) wakeWordEngine.stop();
+        commandListening = true;
+        voiceErrors = 0;
+        voiceFallbackUsed = false;
+        if (!createVoiceRecognizer(true)) {
+            commandListening = false;
+            startWakeWordDetection(null);
+            call.reject("voice_unavailable");
+            return;
+        }
+        listen();
+        call.resolve();
     }
 
     /** Prefer Android's local recognizer, then fall back to the installed system voice service. */
@@ -199,6 +248,7 @@ public class LauncherPlugin extends Plugin {
                 public void onEndOfSpeech() { voiceStatus(false, "", "processing"); }
                 public void onError(int error) {
                     voiceStatus(false, "");
+                    if (!commandListening || !voiceWanted || !voiceForeground) return;
                     if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                         voiceWanted = false;
                         voiceStatus(false, "Permita o microfone para o Livina Painel nas configurações da central.");
@@ -213,20 +263,22 @@ public class LauncherPlugin extends Plugin {
                         if (createVoiceRecognizer(keepOnDevice)) { restartVoice(); return; }
                     }
                     if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-                        // Back off longer during silence to reduce repeated service activation tones.
+                        commandListening = false;
                         voiceStatus(false, "", "waiting");
-                        restartVoice(4500);
+                        restartWakeWordDetection(700);
                         return;
                     }
-                    if (++voiceErrors >= 5) {
-                        voiceWanted = false;
+                    if (++voiceErrors >= 2) {
+                        commandListening = false;
                         voiceStatus(false, voiceErrorText(error));
+                        restartWakeWordDetection(1800);
                         return;
                     }
                     restartVoice();
                 }
                 public void onResults(Bundle b) {
                     voiceErrors = 0;
+                    commandListening = false;
                     ArrayList<String> words = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     if (words != null && !words.isEmpty()) {
                         JSObject event = new JSObject();
@@ -234,7 +286,7 @@ public class LauncherPlugin extends Plugin {
                         notifyListeners("voiceResult", event);
                     }
                     voiceStatus(false, "", "waiting");
-                    restartVoice(1400);
+                    restartWakeWordDetection(2200);
                 }
                 public void onPartialResults(Bundle b) {}
                 public void onEvent(int type, Bundle b) {}
@@ -285,11 +337,18 @@ public class LauncherPlugin extends Plugin {
         if (voiceWanted && voiceForeground) voiceHandler.postDelayed(listenAgain, delayMs);
     }
 
+    private void restartWakeWordDetection(long delayMs) {
+        voiceHandler.postDelayed(() -> {
+            if (voiceWanted && voiceForeground) startWakeWordDetection(null);
+        }, delayMs);
+    }
+
     private void listen() {
-        if (!voiceWanted || !voiceForeground) return;
+        if (!voiceWanted || !voiceForeground || !commandListening) return;
         if (recognizer == null && !createVoiceRecognizer(!voiceFallbackUsed)) {
-            voiceWanted = false;
+            commandListening = false;
             voiceStatus(false, "Voz indisponível nesta central.");
+            restartWakeWordDetection(1500);
             return;
         }
         Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
@@ -318,14 +377,29 @@ public class LauncherPlugin extends Plugin {
 
     @PluginMethod
     public void stopVoice(PluginCall call) {
-        voiceWanted = false; voiceHandler.removeCallbacks(listenAgain);
-        getActivity().runOnUiThread(() -> { if (recognizer != null) recognizer.cancel(); voiceStatus(false, ""); call.resolve(); });
+        voiceWanted = false;
+        commandListening = false;
+        voiceHandler.removeCallbacksAndMessages(null);
+        getActivity().runOnUiThread(() -> {
+            if (recognizer != null) { try { recognizer.cancel(); recognizer.destroy(); } catch (Exception ignored) {} recognizer = null; }
+            if (wakeWordEngine != null) wakeWordEngine.stop();
+            voiceStatus(false, "", "off");
+            call.resolve();
+        });
     }
     @Override protected void handleOnPause() {
-        voiceForeground = false; voiceHandler.removeCallbacks(listenAgain);
-        if (recognizer != null) recognizer.cancel(); super.handleOnPause();
+        voiceForeground = false;
+        voiceHandler.removeCallbacksAndMessages(null);
+        commandListening = false;
+        if (recognizer != null) { try { recognizer.cancel(); } catch (Exception ignored) {} }
+        if (wakeWordEngine != null) wakeWordEngine.stop();
+        super.handleOnPause();
     }
-    @Override protected void handleOnResume() { super.handleOnResume(); voiceForeground = true; restartVoice(); }
+    @Override protected void handleOnResume() {
+        super.handleOnResume();
+        voiceForeground = true;
+        if (voiceWanted) restartWakeWordDetection(500);
+    }
 
     // ---------- Voice greeting ----------
 
@@ -411,8 +485,9 @@ public class LauncherPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
-        voiceWanted = false; voiceHandler.removeCallbacksAndMessages(null);
+        voiceWanted = false; commandListening = false; voiceHandler.removeCallbacksAndMessages(null);
         if (recognizer != null) { recognizer.destroy(); recognizer = null; }
+        if (wakeWordEngine != null) { wakeWordEngine.release(); wakeWordEngine = null; }
         rejectQueuedSpeech("speech_engine_closed");
         for (PluginCall pending : activeSpeechCalls.values()) pending.reject("speech_engine_closed");
         activeSpeechCalls.clear();

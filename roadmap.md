@@ -25,3 +25,10 @@
 - Brazilian Portuguese is required explicitly; missing language data produces a visible error rather than silently switching to an unrelated default voice.
 - Spoken confirmations are neutral and do not assume which family member is driving.
 - True hands-free `Ok Livina` detection remains pending a custom wake-word model and Picovoice AccessKey; do not represent the existing Android SpeechRecognizer retry loop as a wake-word engine.
+
+
+## Offline wake-word (2026-12-11)
+- Replaced idle Android SpeechRecognizer retries with a Vosk Portuguese offline wake-word listener for "Ok Livina".
+- The Android SpeechRecognizer is started only after the wake phrase and spoken prompt, then returns to the local wake-word listener after one command.
+- The Portuguese small model is downloaded and SHA-256 verified during the APK workflow; it is bundled into the APK for first-run offline extraction.
+- Physical microphone routing, wake phrase accuracy, thermal/memory use, and command handoff still require testing on the user's Knup head unit.

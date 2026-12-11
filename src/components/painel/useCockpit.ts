@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { dialContact, alertBeep, listenVoice, navigateTo, openApp, speak } from "@/lib/launcher";
+import { dialContact, alertBeep, listenVoice, navigateTo, openApp, speak, resumeVoiceCommands } from "@/lib/launcher";
 import { isMoving, isNight, navigationUrl, parseVoiceCommand, reminderDue, speedAlert, type DestinationName } from "@/lib/cockpit";
 import { useRouteWeather } from "@/lib/route-weather";
 import type { Settings } from "@/lib/settings";
@@ -37,7 +37,9 @@ export function useCockpit(settings: Settings, gps: { speed: number; coords: { l
         if (wake && !commandText) {
           voiceArmedUntil.current = Date.now() + 10000;
           current.current.notify("Estou ouvindo. Pode falar.");
-          void speak("Estou ouvindo. Pode falar.").catch(() => undefined);
+          void speak("Estou ouvindo. Pode falar.")
+            .then(() => resumeVoiceCommands())
+            .catch(() => current.current.notify("Não consegui ativar o reconhecimento do comando. Diga Ok Livina novamente."));
           return;
         }
         voiceArmedUntil.current = Date.now() + 10000;
