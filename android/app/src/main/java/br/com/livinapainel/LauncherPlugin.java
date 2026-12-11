@@ -282,7 +282,7 @@ public class LauncherPlugin extends Plugin {
     @PluginMethod
     public void speak(PluginCall call) {
         final String text = call.getString("text", "");
-        voicePitch = "natural".equals(call.getString("voice", "grave")) ? 1f : 0.9f;
+        voicePitch = "natural".equals(call.getString("voice", "grave")) ? 1f : 0.82f;
         if (text == null || text.isEmpty()) { call.resolve(); return; }
         if (tts != null && ttsReady) {
             tts.setPitch(voicePitch);

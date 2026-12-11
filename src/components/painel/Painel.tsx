@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { PersonalSettings } from "./PersonalSettings";
 import { useCockpit } from "./useCockpit";
 import { DESTINATIONS } from "@/lib/cockpit";
+import { greeting } from "@/lib/greeting";
 
 const MAX_KMH = 180;
 /** Fraction of the speed arc to light up. */
@@ -23,13 +24,6 @@ export function formatDate(d: Date) {
   const wd = d.toLocaleDateString("pt-BR", { weekday: "long" });
   const month = d.toLocaleDateString("pt-BR", { month: "long" });
   return `${wd.charAt(0).toUpperCase()}${wd.slice(1)}, ${d.getDate()} de ${month}`;
-}
-
-/** Greeting by hour: 5-11 bom dia, 12-17 boa tarde, otherwise boa noite. */
-export function greeting(d: Date, family = "Santos") {
-  const h = d.getHours();
-  const part = h >= 5 && h < 12 ? "Bom dia" : h >= 12 && h < 18 ? "Boa tarde" : "Boa noite";
-  return `${part}, família ${family}. Como vocês estão? Vamos começar?`;
 }
 
 let greeted = false;

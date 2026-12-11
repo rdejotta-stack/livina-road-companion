@@ -5,6 +5,7 @@ import { Overlay } from "./Overlay";
 import { DESTINATIONS, type Highlight } from "@/lib/cockpit";
 import { averageKmh, diaryTotals, EMPTY_JOURNEY, loadActiveJourney, loadDiary, persistJourney } from "@/lib/diary";
 import { speak } from "@/lib/launcher";
+import { greeting } from "@/lib/greeting";
 import type { Settings } from "@/lib/settings";
 
 const TABS = [{ id: "profile", label: "Perfil", Icon: Mic }, { id: "destinations", label: "Destinos", Icon: Home }, { id: "safety", label: "Tela e alertas", Icon: Shield }, { id: "diary", label: "Diário", Icon: NotebookPen }, { id: "reminders", label: "Lembretes", Icon: Bell }] as const;
@@ -27,7 +28,7 @@ export function PersonalSettings({ settings, update, onClose, initialTab = "prof
     {tab === "profile" && <div className="grid grid-cols-2 gap-8">
       <div className="space-y-5"><Field label="Nome / família"><input className={input} maxLength={40} value={settings.family} onChange={(e) => update({ family: e.target.value })} /></Field>
         <Field label="Voz da saudação"><select className={input} value={settings.voice} onChange={(e) => update({ voice: e.target.value === "natural" ? "natural" : "grave" })}><option value="grave">Grave</option><option value="natural">Natural</option></select></Field>
-        <Button variant="outline" className="h-12" onClick={() => void speak(`Olá, família ${settings.family || "Santos"}. Vamos começar?`, settings.voice)}><Mic />Ouvir saudação</Button>
+        <Button variant="outline" className="h-12" onClick={() => void speak(greeting(new Date(), settings.family), settings.voice)}><Mic />Testar saudação</Button>
       </div><div className="space-y-6">
         <label className="flex items-center gap-4 text-xl"><input type="checkbox" className="h-6 w-6 accent-cyan" checked={settings.voiceEnabled} onChange={(e) => update({ voiceEnabled: e.target.checked })} />Ok Livina</label>
         <p className="text-[17px] text-mist">Microfone ativo somente com o painel aberto. Requer serviço de reconhecimento PT-BR na central; pode precisar de internet. Contatos devem estar sincronizados na central.</p>

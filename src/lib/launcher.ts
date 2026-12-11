@@ -128,7 +128,7 @@ export function speak(text: string, voice = "grave") {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       const u = new SpeechSynthesisUtterance(text);
       u.lang = "pt-BR";
-      u.pitch = voice === "grave" ? 0.9 : 1;
+      u.pitch = voice === "grave" ? 0.82 : 1;
       window.speechSynthesis.speak(u);
     }
   } catch {
