@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bluetooth, Cloud, CloudFog, CloudLightning, CloudRain, LayoutGrid, MapPin, Music, Navigation, Pause, Play, Radio, SkipBack, SkipForward, Sun, Wifi, Youtube, Home, BriefcaseBusiness, GraduationCap, Mic, NotebookPen, Settings as SettingsIcon } from "lucide-react";
 import carImage from "@/assets/livina-cutout.png";
+import { LiveMapPanel } from "./LiveMapPanel";
 import { Stage } from "./Stage";
 import { AppsDrawer } from "./AppsDrawer";
 import { SettingsPanel } from "./SettingsPanel";
@@ -191,7 +192,7 @@ export function Painel() {
           </div>
         </div>
 
-        <div className="grid min-h-0 flex-1 grid-cols-[210px_1fr_270px] items-center gap-5 px-8">
+        <div className="grid min-h-0 flex-1 grid-cols-[190px_1fr_320px] items-center gap-5 px-8">
           {/* Left: holographic speedometer */}
           <div className="flex flex-col items-center">
             <div data-speed={cockpit.alert} className="speed-gauge relative h-[196px] w-[196px]">
@@ -242,8 +243,9 @@ export function Painel() {
             </div>
           </div>
 
-          {/* Right: now playing + split */}
-          <div className="flex flex-col items-end gap-4">
+          {/* Right: live OpenStreetMap preview + music */}
+          <div className="flex h-full min-h-0 flex-col items-end justify-center gap-3">
+            <LiveMapPanel coords={gps.coords} gpsState={gps.state} onOpenWaze={() => void launch(settings.dock.nav)} onOpenMaps={() => void launch("com.google.android.apps.maps")} />
             <div className="glass w-full rounded-[24px] p-4">
               <div className="mb-3 text-[12px] tracking-[0.22em] text-cyan uppercase">Tocando agora</div>
               <button onClick={onMusicCard} className="flex w-full items-center gap-3 text-left">
