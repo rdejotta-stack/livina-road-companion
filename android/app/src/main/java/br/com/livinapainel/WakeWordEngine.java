@@ -9,7 +9,7 @@ import org.vosk.android.StorageService;
 final class WakeWordEngine {
     interface Listener { void onWakeWord(); void onError(String message); }
     private static final String MODEL_ASSET = "vosk-model-small-pt-0.3";
-    private static final String WAKE_GRAMMAR = "[\\"ok livina\\", \\"okay livina\\", \\"okey livina\\", \\"[unk]\\"]";
+    private static final String WAKE_GRAMMAR = "[\"ok livina\", \"okay livina\", \"okey livina\", \"[unk]\"]";
     private final Context context;
     private Model model;
     private SpeechService speechService;
