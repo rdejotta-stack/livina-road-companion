@@ -26,10 +26,11 @@ interface LauncherPlugin {
   beep(): Promise<void>;
   dialContact(o: { name: string }): Promise<void>;
   startVoice(): Promise<void>;
+  resumeVoice(): Promise<void>;
   stopVoice(): Promise<void>;
   openVoiceSettings(): Promise<void>;
   addListener(event: "voiceResult", listener: (data: { text: string }) => void): Promise<PluginListenerHandle>;
-  addListener(event: "voiceStatus", listener: (data: { listening: boolean; error: string }) => void): Promise<PluginListenerHandle>;
+  addListener(event: "voiceStatus", listener: (data: { listening: boolean; error: string; phase?: VoicePhase }) => void): Promise<PluginListenerHandle>;
   getTravelCapabilities(): Promise<TravelCapabilities>;
   launchTravelPair(o: { left: string; right: string }): Promise<TravelLaunch>;
 }
@@ -154,6 +155,8 @@ export const openVoiceSettings = () =>
   isNative() ? Launcher.openVoiceSettings().catch(() => undefined) : Promise.resolve();
 
 export type VoicePhase = "off" | "waiting" | "listening" | "processing" | "error";
+
+export async function resumeVoiceCommands() { if (!isNative()) return; await Launcher.resumeVoice(); }
 
 export async function listenVoice(onText: (text: string) => void, onStatus: (listening: boolean, error: string, phase?: VoicePhase) => void) {
   if (!isNative()) throw new Error("Ok Livina disponível no APK, com microfone autorizado.");
