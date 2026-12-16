@@ -106,11 +106,13 @@ jobs:
           echo "6e1ce909032e1afa7a88e68a3d628ecafff302bdf195befab308826c395e93b7  $MODEL_ZIP" | sha256sum --check -
           mkdir -p "$RUNNER_TEMP/vosk-pt" android/app/src/main/assets
           unzip -q "$MODEL_ZIP" -d "$RUNNER_TEMP/vosk-pt"
-          MODEL_ROOT="$(find "$RUNNER_TEMP/vosk-pt" -type f -path '*/am/final.mdl' -print -quit | sed 's#/am/final.mdl$##')"
+          MODEL_ROOT="$(find "$RUNNER_TEMP/vosk-pt" -type f -name final.mdl -print -quit | sed 's#/final.mdl$##')"
           test -n "$MODEL_ROOT"
           mkdir -p android/app/src/main/assets/vosk-model-small-pt-0.3
           cp -a "$MODEL_ROOT/." android/app/src/main/assets/vosk-model-small-pt-0.3/
-          test -s android/app/src/main/assets/vosk-model-small-pt-0.3/am/final.mdl
+          test -s android/app/src/main/assets/vosk-model-small-pt-0.3/final.mdl
+          test -s android/app/src/main/assets/vosk-model-small-pt-0.3/Gr.fst
+          test -s android/app/src/main/assets/vosk-model-small-pt-0.3/HCLr.fst
 
       - name: Conferir tela offline
         run: test -s android/app/src/main/assets/public/index.html
