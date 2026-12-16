@@ -15,11 +15,12 @@ export function useCockpit(settings: Settings, gps: { speed: number; coords: { l
   const [transcript, setTranscript] = useState("");
   const current = useRef({ settings, notify, configureDestination });
   current.current = { settings, notify, configureDestination };
-  const runDestination = async (name: DestinationName) => {
-    const url = navigationUrl(current.current.settings.destinations[name], current.current.settings.dock.nav);
+  const runDestination = async (name: DestinationName, appOverride?: string) => {
+    const app = appOverride ?? current.current.settings.dock.nav;
+    const url = navigationUrl(current.current.settings.destinations[name], app);
     if (!url) { current.current.notify(`Cadastre o endereço de ${name}`); current.current.configureDestination(); return; }
     setDestination(name);
-    try { await navigateTo(url, current.current.settings.dock.nav); } catch (error) { current.current.notify(error instanceof Error ? error.message : "Não foi possível abrir o destino"); }
+    try { await navigateTo(url, app); } catch (error) { current.current.notify(error instanceof Error ? error.message : "Não foi possível abrir o destino"); }
   };
   const destinationRunner = useRef(runDestination); destinationRunner.current = runDestination;
   const alert = speedAlert(gps.speed, settings.speedLimit);

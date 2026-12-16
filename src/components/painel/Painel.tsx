@@ -62,6 +62,27 @@ function useNowPlaying() {
   return [np, setNp] as const;
 }
 
+function MiniMap({ coords }: { coords: { lat: number; lon: number } | null }) {
+  const latest = useRef(coords);
+  latest.current = coords;
+  const [center, setCenter] = useState<{ lat: number; lon: number } | null>(coords);
+  useEffect(() => {
+    const refresh = () => {
+      if (latest.current) setCenter(latest.current);
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 12000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const mapUrl = center
+    ? \`https://maps.google.com/maps?q=\${center.lat.toFixed(5)}%2C\${center.lon.toFixed(5)}&z=16&output=embed\`
+    : "https://maps.google.com/maps?q=Sao+Bernardo+do+Campo,+SP&z=12&output=embed";
+  return <div className="mini-map-wrap">
+    <iframe key={mapUrl} title="Mapa de navegação Google Maps" src={mapUrl} loading="lazy" referrerPolicy="no-referrer-when-downgrade" tabIndex={-1} aria-hidden="true" />
+    {!center && <span className="mini-map-waiting">Aguardando GPS</span>}
+  </div>;
+}
+
 export function Painel() {
   const now = useNow();
   const [settings, update] = useSettings();
@@ -155,6 +176,14 @@ export function Painel() {
     { label: "Telefone", Icon: Phone, pkg: settings.dock.phone, run: () => setView("phone") },
     { label: "Apps", Icon: LayoutGrid, pkg: "", run: () => setView("apps") },
   ];
+  const onNavigationCard = () => {
+    const target = settings.destinations[suggested];
+    if (target.address.trim() || (target.lat.trim() && target.lon.trim())) {
+      void cockpit.runDestination(suggested, "com.google.android.apps.maps");
+    } else {
+      void launch("com.google.android.apps.maps");
+    }
+  };
   const { apps: installedApps } = useApps(true);
   const installedIcons = Object.fromEntries((installedApps ?? []).filter(app=>app.icon).map(app=>[app.packageName,app.icon ?? ""]));
   const suggested = suggestedDestination(now ?? new Date());
@@ -186,7 +215,7 @@ export function Painel() {
             </div>
             <div className="cockpit-center"><div className="car-ring"/><Button variant="ghost" className="cockpit-car" aria-label="Livina X-Gear prata" onClick={openSettings}><img src={settings.carPhoto ?? carImage} alt="Nissan Livina X-Gear 2014 prata" fetchPriority="high"/></Button><div className="quick-destinations">{DESTINATIONS.map((name,index)=>{const Icon=[Home,BriefcaseBusiness,GraduationCap][index]??Home;return <Button key={name} variant="outline" onClick={()=>void cockpit.runDestination(name)}><Icon/>{name}</Button>;})}</div></div>
             <div className="cockpit-right"><section className="music-card"><div className="mb-4 flex justify-between text-sm text-mist">Tocando agora<Music className="size-5 text-cyan"/></div><Button variant="ghost" className="now-playing" onClick={onMusicCard}>{hasTrack&&np?.art?<img src={np.art} alt="Capa do álbum"/>:<span className="album-empty"><Music/></span>}<span className="min-w-0 text-left"><b className="block truncate text-lg">{hasTrack ? np?.title : "Nada tocando"}</b><span className="block truncate text-base text-mist">{hasTrack ? np?.artist : np&&!np.permission ? "Permitir música no painel" : "Spotify"}</span></span></Button><div className="mt-5 flex items-center justify-around"><Button variant="ghost" size="icon" aria-label="Anterior" onClick={()=>void mediaControl("previous")}><SkipBack/></Button><Button className="play-button" aria-label={hasTrack&&np?.playing ? "Pausar" : "Tocar"} onClick={onPlayPause}>{hasTrack&&np?.playing?<Pause/>:<Play/>}</Button><Button variant="ghost" size="icon" aria-label="Próxima" onClick={()=>void mediaControl("next")}><SkipForward/></Button></div></section>
-              <Button variant="outline" className="navigation-card parked-detail" onClick={()=>void cockpit.runDestination(suggested)}><span className="flex items-center gap-2 text-2xl font-semibold"><Home className="text-cyan"/>{suggested}</span><span className="text-sm text-mist">{settings.destinations[suggested].address ? "Tempo e trânsito no aplicativo" : "Cadastrar endereço"}</span><span className="navigation-road"><RouteIcon className="size-14 text-cyan"/><span className="text-sm text-mist">{settings.dock.nav==="com.waze"?"Waze":"Maps"}</span></span><span className="block w-full truncate text-left text-sm text-silver">{settings.destinations[suggested].address || "Destino sugerido"}</span></Button>
+              <Button variant="outline" className="navigation-card" onClick={onNavigationCard}><span className="navigation-title"><Home className="text-cyan"/>{suggested}</span><span className="navigation-subtitle">{settings.destinations[suggested].address ? "Toque para abrir a rota no Google Maps" : "Toque para abrir o Google Maps"}</span><MiniMap coords={gps.coords}/><span className="navigation-address">{settings.destinations[suggested].address || "Posição atual pelo GPS"}</span></Button>
             </div>
           </div>
           <footer className="cockpit-bottom"><div className="home-dock">{dock.map(({label,Icon,pkg,run})=><Button key={label} variant="ghost" className="dock-button" onClick={()=>void run()}><span className={`dock-symbol dock-${label.toLowerCase()}`}>{installedIcons[pkg]?<img src={installedIcons[pkg]} alt=""/>:<Icon/>}</span><span>{label}</span></Button>)}</div><Button className="mic-button" aria-label={cockpit.listening ? "Parar microfone" : "Comando de voz"} onClick={startCommand}><Mic className={cockpit.listening?"voice-listening":""}/></Button></footer>

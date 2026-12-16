@@ -97,6 +97,19 @@ jobs:
       - name: Montar painel offline e sincronizar Android
         run: bun run android
 
+      - name: Preparar reconhecimento offline pt-BR
+        shell: bash
+        run: |
+          MODEL_URL="https://huggingface.co/localstack/vosk-models/resolve/main/vosk-model-small-pt-0.3.zip"
+          MODEL_ZIP="$RUNNER_TEMP/vosk-model-small-pt-0.3.zip"
+          curl --fail --location --retry 3 --retry-delay 2 "$MODEL_URL" -o "$MODEL_ZIP"
+          echo "6e1ce909032e1afa7a88e68a3d628ecafff302bdf195befab308826c395e93b7  $MODEL_ZIP" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/vosk-pt" android/app/src/main/assets
+          unzip -q "$MODEL_ZIP" -d "$RUNNER_TEMP/vosk-pt"
+          test -d "$RUNNER_TEMP/vosk-pt/vosk-model-small-pt-0.3"
+          cp -a "$RUNNER_TEMP/vosk-pt/vosk-model-small-pt-0.3" android/app/src/main/assets/
+          test -s android/app/src/main/assets/vosk-model-small-pt-0.3/conf/model.conf
+
       - name: Conferir tela offline
         run: test -s android/app/src/main/assets/public/index.html
 

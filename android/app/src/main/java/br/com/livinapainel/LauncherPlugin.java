@@ -40,6 +40,7 @@ import org.vosk.Model;
 import org.vosk.Recognizer;
 import org.vosk.android.SpeechService;
 import org.vosk.android.StorageService;
+import org.json.JSONObject;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -93,6 +94,10 @@ public class LauncherPlugin extends Plugin {
     private int voiceErrors = 0;
     private boolean voiceUsingOnDevice = false;
     private boolean voiceFallbackUsed = false;
+    private Model commandModel = null;
+    private SpeechService commandSpeechService = null;
+    private boolean commandModelLoading = false;
+    private boolean commandUsingVosk = false;
     private final Handler voiceHandler = new Handler(Looper.getMainLooper());
     private final Map<String, String> appIconCache = new HashMap<>();
 
@@ -155,8 +160,18 @@ public class LauncherPlugin extends Plugin {
     }
 
     // One foreground command per explicit microphone tap. Never re-arm on resume.
-    private final Runnable voiceDeadline = () -> finishVoice("Tempo para falar encerrado. Toque no microfone para tentar novamente.");
-    private void extendVoiceDeadline() { voiceHandler.removeCallbacks(voiceDeadline); voiceHandler.postDelayed(voiceDeadline, 6000); }
+    private final Runnable voiceDeadline = () -> {
+        if (!commandListening) return;
+        // The Android speech service can time out early on head units. Fall back
+        // to the bundled pt-BR recognizer before ending the user's explicit session.
+        if (!voiceFallbackUsed) startVoskFallback();
+        else finishVoice("Tempo para falar encerrado. Toque no microfone para tentar novamente.");
+    };
+    private void extendVoiceDeadline() { extendVoiceDeadline(6000L); }
+    private void extendVoiceDeadline(long millis) {
+        voiceHandler.removeCallbacks(voiceDeadline);
+        voiceHandler.postDelayed(voiceDeadline, millis);
+    }
 
     @PluginMethod
     public void startVoice(PluginCall call) {
@@ -172,63 +187,96 @@ public class LauncherPlugin extends Plugin {
         getActivity().runOnUiThread(() -> {
             if (!voiceForeground) { call.reject("voice_not_active"); return; }
             finishVoice("");
-            voiceWanted = true;
+            voiceFallbackUsed = false;
+            voiceUsingOnDevice = false;
             commandListening = true;
-            if (!createVoiceRecognizer()) { finishVoice("Serviço de voz indisponível. Ative português no Android."); call.reject("voice_unavailable"); return; }
-            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR");
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "pt-BR");
-            intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-            intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
-            intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
-            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 6000L);
-            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 6000L);
-            try {
-                voiceStatus(true, "", "listening");
-                recognizer.startListening(intent);
-                extendVoiceDeadline();
+            if (!createVoiceRecognizer()) {
+                startVoskFallback();
                 call.resolve();
-            } catch (Exception e) { finishVoice("Não foi possível acessar o microfone."); call.reject("voice_unavailable"); }
+                return;
+            }
+            startSystemRecognizer(call);
         });
+    }
+
+    private Intent buildVoiceIntent() {
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR");
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "pt-BR");
+        intent.putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false);
+        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        // Do not force offline mode: several head units advertise a recognizer
+        // but have no downloaded offline pt-BR pack. Let Android use its configured
+        // service/network, then fall back to the bundled offline Vosk model on error.
+        intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false);
+        intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);
+        intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L);
+        return intent;
+    }
+
+    private void startSystemRecognizer(PluginCall call) {
+        try {
+            voiceStatus(true, "", "listening");
+            recognizer.startListening(buildVoiceIntent());
+            // Start the six-second speech-activity timer only after the service is ready;
+            // allow extra time for slow head-unit speech services to initialize.
+            extendVoiceDeadline(12000L);
+            call.resolve();
+        } catch (Exception e) {
+            startVoskFallback();
+            call.resolve();
+        }
     }
 
     private boolean createVoiceRecognizer() {
         try {
             if (!SpeechRecognizer.isRecognitionAvailable(getContext())) return false;
-            // The installed service handles offline availability; head units often lack
-            // a working on-device recognizer despite reporting one.
             recognizer = SpeechRecognizer.createSpeechRecognizer(getContext());
             recognizer.setRecognitionListener(new RecognitionListener() {
-                public void onReadyForSpeech(Bundle b) { if (commandListening) voiceStatus(true, "", "listening"); }
-                public void onBeginningOfSpeech() { if (commandListening) extendVoiceDeadline(); }
+                public void onReadyForSpeech(Bundle b) {
+                    if (commandListening) {
+                        voiceStatus(true, "", "listening");
+                        extendVoiceDeadline(10000L);
+                    }
+                }
+                public void onBeginningOfSpeech() {
+                    if (commandListening) extendVoiceDeadline(6000L);
+                }
                 public void onRmsChanged(float rms) {}
                 public void onBufferReceived(byte[] b) {}
                 public void onEndOfSpeech() {
                     if (!commandListening) return;
                     voiceStatus(false, "", "processing");
-                    // Preserve the original ten-second total deadline.
+                    // Keep the session alive while the service turns captured audio into text.
+                    extendVoiceDeadline(12000L);
                 }
                 public void onError(int error) {
                     if (!commandListening) return;
-                    finishVoice(error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ? "" :
-                        error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ? "Permita acesso ao microfone no Android." : "Não reconheci. Toque no microfone para tentar novamente.");
+                    if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                        finishVoice("Permita acesso ao microfone nas configurações do Android.");
+                    } else {
+                        startVoskFallback();
+                    }
                 }
                 public void onResults(Bundle b) {
                     if (!commandListening) return;
                     ArrayList<String> words = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    String text = words != null && !words.isEmpty() ? words.get(0) : "";
-                    finishVoice("");
-                    if (!text.isEmpty()) {
-                        JSObject event = new JSObject(); event.put("text", text);
-                        notifyListeners("voiceResult", event);
+                    String text = words != null && !words.isEmpty() ? words.get(0).trim() : "";
+                    if (text.isEmpty()) {
+                        startVoskFallback();
+                        return;
                     }
+                    finishVoice("");
+                    JSObject event = new JSObject(); event.put("text", text);
+                    notifyListeners("voiceResult", event);
                 }
                 public void onPartialResults(Bundle b) {
                     if (!commandListening) return;
-                    extendVoiceDeadline();
                     ArrayList<String> words = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    if (words != null && !words.isEmpty()) {
+                    if (words != null && !words.isEmpty() && words.get(0) != null && !words.get(0).trim().isEmpty()) {
+                        extendVoiceDeadline(6000L);
                         JSObject event = new JSObject(); event.put("text", words.get(0));
                         notifyListeners("voicePartial", event);
                     }
@@ -236,7 +284,100 @@ public class LauncherPlugin extends Plugin {
                 public void onEvent(int type, Bundle b) {}
             });
             return true;
-        } catch (Exception e) { return false; }
+        } catch (Exception e) {
+            destroySystemRecognizer();
+            return false;
+        }
+    }
+
+    /** Local fallback: Vosk pt-BR is used only after the user taps the microphone. */
+    private void startVoskFallback() {
+        if (!commandListening || voiceFallbackUsed) return;
+        voiceFallbackUsed = true;
+        voiceUsingOnDevice = true;
+        destroySystemRecognizer();
+        voiceStatus(true, "", "listening");
+        extendVoiceDeadline(30000L); // model loading can take a moment on the first use
+        if (commandModel != null) {
+            startVoskCommandRecognition();
+            return;
+        }
+        if (commandModelLoading) return;
+        commandModelLoading = true;
+        StorageService.unpack(getContext(), "vosk-model-small-pt-0.3", "livina-command-vosk-model",
+            loaded -> {
+                commandModelLoading = false;
+                commandModel = loaded;
+                if (commandListening) startVoskCommandRecognition();
+                else {
+                    try { loaded.close(); } catch (Exception ignored) {}
+                    commandModel = null;
+                }
+            },
+            error -> {
+                commandModelLoading = false;
+                if (commandListening) finishVoice("O reconhecimento do Android falhou e o modelo offline pt-BR não pôde ser carregado.");
+            }
+        );
+    }
+
+    private void startVoskCommandRecognition() {
+        if (!commandListening || commandModel == null) return;
+        try {
+            Recognizer localRecognizer = new Recognizer(commandModel, 16000.0f);
+            commandSpeechService = new SpeechService(localRecognizer, 16000.0f);
+            commandUsingVosk = true;
+            voiceStatus(true, "", "listening");
+            extendVoiceDeadline(10000L);
+            boolean started = commandSpeechService.startListening(new org.vosk.android.RecognitionListener() {
+                @Override public void onPartialResult(String hypothesis) {
+                    deliverVoskHypothesis(hypothesis, true);
+                }
+                @Override public void onResult(String hypothesis) {
+                    deliverVoskHypothesis(hypothesis, false);
+                }
+                @Override public void onFinalResult(String hypothesis) {
+                    deliverVoskHypothesis(hypothesis, false);
+                }
+                @Override public void onError(Exception error) {
+                    if (commandListening) finishVoice("Não foi possível acessar o microfone para o reconhecimento offline.");
+                }
+                @Override public void onTimeout() {
+                    if (commandListening) finishVoice("Tempo para falar encerrado. Toque no microfone para tentar novamente.");
+                }
+            });
+            if (!started) throw new IllegalStateException("vosk_listener_not_started");
+        } catch (Exception error) {
+            finishVoice("Não foi possível iniciar o reconhecimento offline em português.");
+        }
+    }
+
+    private void deliverVoskHypothesis(String hypothesis, boolean partial) {
+        if (!commandListening || hypothesis == null || hypothesis.isEmpty()) return;
+        try {
+            JSONObject result = new JSONObject(hypothesis);
+            String text = result.optString(partial ? "partial" : "text", "").trim();
+            if (text.isEmpty() && !partial) text = result.optString("partial", "").trim();
+            if (text.isEmpty()) return;
+            extendVoiceDeadline(6000L);
+            JSObject event = new JSObject(); event.put("text", text);
+            if (partial) {
+                notifyListeners("voicePartial", event);
+            } else {
+                finishVoice("");
+                notifyListeners("voiceResult", event);
+            }
+        } catch (Exception ignored) {
+            // Ignore incomplete decoder fragments; the next partial/final result follows.
+        }
+    }
+
+    private void destroySystemRecognizer() {
+        if (recognizer != null) {
+            SpeechRecognizer old = recognizer; recognizer = null;
+            try { old.cancel(); } catch (Exception ignored) {}
+            try { old.destroy(); } catch (Exception ignored) {}
+        }
     }
 
     private void voiceStatus(boolean listening, String error, String phase) {
@@ -246,10 +387,14 @@ public class LauncherPlugin extends Plugin {
     private void finishVoice(String error) {
         commandListening = false;
         voiceWanted = false;
+        voiceUsingOnDevice = false;
+        commandUsingVosk = false;
         voiceHandler.removeCallbacksAndMessages(null);
-        if (recognizer != null) {
-            SpeechRecognizer old = recognizer; recognizer = null;
-            try { old.cancel(); old.destroy(); } catch (Exception ignored) {}
+        destroySystemRecognizer();
+        if (commandSpeechService != null) {
+            SpeechService old = commandSpeechService; commandSpeechService = null;
+            try { old.cancel(); } catch (Exception ignored) {}
+            try { old.shutdown(); } catch (Exception ignored) {}
         }
         if (wakeWordEngine != null) wakeWordEngine.stop();
         voiceStatus(false, error, error.isEmpty() ? "off" : "error");
@@ -361,7 +506,9 @@ public class LauncherPlugin extends Plugin {
     @Override
     protected void handleOnDestroy() {
         voiceWanted = false; commandListening = false; voiceHandler.removeCallbacksAndMessages(null);
-        if (recognizer != null) { recognizer.destroy(); recognizer = null; }
+        destroySystemRecognizer();
+        if (commandSpeechService != null) { try { commandSpeechService.cancel(); commandSpeechService.shutdown(); } catch (Exception ignored) {} commandSpeechService = null; }
+        if (commandModel != null) { try { commandModel.close(); } catch (Exception ignored) {} commandModel = null; }
         if (wakeWordEngine != null) { wakeWordEngine.release(); wakeWordEngine = null; }
         rejectQueuedSpeech("speech_engine_closed");
         for (PluginCall pending : activeSpeechCalls.values()) pending.reject("speech_engine_closed");
