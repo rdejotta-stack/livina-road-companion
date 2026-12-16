@@ -59,7 +59,7 @@ export function useCockpit(settings: Settings, gps: { speed: number; coords: { l
     } catch(error) { setVoicePhase("error"); current.current.notify(error instanceof Error ? error.message : "Voz indisponível"); }
     finally { voiceStarting.current = false; }
   };
-  const stopVoice = () => { cleanupVoice.current?.(); cleanupVoice.current = null; setListening(false); setVoicePhase("off"); setTranscript(""); };
+  const stopVoice = () => { cleanupVoice.current?.(); cleanupVoice.current = null; setListening(false); setVoicePhase("off"); };
   useEffect(() => {
     const hide = () => { if (document.visibilityState === "hidden") { cleanupVoice.current?.(); cleanupVoice.current = null; setListening(false); setVoicePhase("off"); } };
     document.addEventListener("visibilitychange", hide);
