@@ -1,4 +1,4 @@
-export type Journey = { id: string; start: number; end: number; distanceKm: number; durationMs: number; maxKmh: number };
+export type Journey = { id: string; start: number; end: number; distanceKm: number; durationMs: number; drivingMs?: number; maxKmh: number };
 export type JourneyState = { active: Journey | null; lastFix: number; lastMoving: number };
 const KEY = "livina:diary:v1";
 const ACTIVE = "livina:diary-active:v1";
@@ -10,7 +10,7 @@ export function diaryStep(state: JourneyState, at: number, speed: number, distan
   if (speed < 5 && !state.active) return { state, completed: null };
   const active = state.active ?? { id: String(at), start: at, end: at, distanceKm: 0, durationMs: 0, maxKmh: 0 };
   const gap = state.lastFix ? Math.max(0, at - state.lastFix) : 0;
-  return { state: { active: { ...active, end: at, distanceKm: active.distanceKm + Math.max(0, distanceKm), durationMs: active.durationMs + (gap <= 30000 ? gap : 0), maxKmh: Math.max(active.maxKmh, speed) }, lastFix: at, lastMoving: speed >= 5 ? at : state.lastMoving }, completed: null };
+  return { state: { active: { ...active, end: at, distanceKm: active.distanceKm + Math.max(0, distanceKm), durationMs: active.durationMs + (gap <= 30000 ? gap : 0), drivingMs: (active.drivingMs ?? active.durationMs) + (speed >= 5 && gap <= 30000 ? gap : 0), maxKmh: Math.max(active.maxKmh, speed) }, lastFix: at, lastMoving: speed >= 5 ? at : state.lastMoving }, completed: null };
 }
 export function averageKmh(journey: Journey) { return journey.durationMs > 0 ? journey.distanceKm / (journey.durationMs / 3600000) : 0; }
 export function loadDiary(): Journey[] {

@@ -30,9 +30,10 @@ export function PersonalSettings({ settings, update, onClose, initialTab = "prof
         <Field label="Voz da saudação"><select className={input} value={settings.voice} onChange={(e) => update({ voice: e.target.value === "natural" ? "natural" : "grave" })}><option value="grave">Grave</option><option value="natural">Natural</option></select></Field>
         <Button variant="outline" className="h-12" onClick={() => void speak(greeting(new Date(), settings.family), settings.voice)}><Mic />Testar saudação</Button>
       </div><div className="space-y-6">
-        <label className="flex items-center gap-4 text-xl"><input type="checkbox" className="h-6 w-6 accent-cyan" checked={settings.voiceEnabled} onChange={(e) => update({ voiceEnabled: e.target.checked })} />Ok Livina</label>
+
         <Button variant="outline" className="h-12" onClick={() => void openVoiceSettings()}><Mic />Configurar serviço e idioma de voz</Button>
-        <p className="text-[17px] text-mist">O Ok Livina precisa de um serviço de reconhecimento instalado na central, como o Google, com português (Brasil) disponível. Se não houver esse serviço, instale/ative o app Google ou Serviços de fala do Google e baixe o idioma português (Brasil). O reconhecimento pode usar internet.</p>
+        <p className="text-[17px] text-mist">O microfone só abre por toque e fecha após o comando ou 10 segundos. Dizer “Livina” sem tocar exigiria manter o microfone ligado, por isso a escuta permanente foi desativada.</p>
+        <label className="flex items-center gap-4 text-xl"><input type="checkbox" className="h-6 w-6 accent-cyan" checked={settings.greetingEnabled} onChange={(e) => update({ greetingEnabled: e.target.checked })} />Saudação falada ao voltar</label>
         <label className="flex items-center gap-4 text-xl"><input type="checkbox" className="h-6 w-6 accent-cyan" checked={settings.radioOnStart} onChange={(e) => update({ radioOnStart: e.target.checked })} />Retomar áudio na partida</label>
       </div>
     </div>}

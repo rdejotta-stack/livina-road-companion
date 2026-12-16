@@ -35,10 +35,12 @@ export function reminderDue(reminder: Reminder, now: Date, odometer: number) {
 export type VoiceCommand = { kind: "app"; app: "music" | "video" | "nav" } | { kind: "destination"; destination: DestinationName } | { kind: "contact"; name: string };
 export function parseVoiceCommand(text: string): VoiceCommand | null {
   const normalized = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const match = text.match(/(?:liga|ligar|ligue)\s+(?:pra|para)(?:\s+a|\s+o)?\s+(.+)/i);
+  if (match?.[1]?.trim()) return { kind: "contact", name: match[1].trim() };
   if (/\bspotify\b/.test(normalized)) return { kind: "app", app: "music" };
   if (/\byoutube\b/.test(normalized)) return { kind: "app", app: "video" };
   if (/\b(waze|maps)\b/.test(normalized)) return { kind: "app", app: "nav" };
+
   for (const destination of DESTINATIONS) if (normalized.includes(destination.toLowerCase())) return { kind: "destination", destination };
-  const match = text.match(/(?:liga|ligar|ligue)\s+(?:pra|para)(?:\s+a|\s+o)?\s+(.+)/i);
-  return match?.[1]?.trim() ? { kind: "contact", name: match[1].trim() } : null;
+  return null;
 }

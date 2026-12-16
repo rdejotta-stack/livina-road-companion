@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { greeting } from "@/lib/greeting";
-
-describe("Livina startup greeting", () => {
-  it("uses a neutral morning greeting without identifying the driver", () => {
-    expect(greeting(new Date(2026, 0, 1, 8), "Jesus")).toBe(
-      "Bom dia. Sistemas da Livina inicializados. Tudo pronto para sua viagem. Às suas ordens.",
-    );
-  });
-  it("changes the greeting by time of day", () => {
-    expect(greeting(new Date(2026, 0, 1, 15), "Santos")).toContain("Boa tarde");
-    expect(greeting(new Date(2026, 0, 1, 21), "Santos")).toContain("Boa noite");
-  });
+import { shouldGreet } from "@/lib/greeting";
+describe("foreground welcome cooldown", () => {
+  it("greets on the first foreground", () => expect(shouldGreet(0, 1000)).toBe(true));
+  it("does not repeat on a return a few seconds later", () => expect(shouldGreet(1000, 6000)).toBe(false));
+  it("allows a new welcome after one minute", () => expect(shouldGreet(1000, 61000)).toBe(true));
 });

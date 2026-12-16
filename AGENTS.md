@@ -34,11 +34,11 @@ use the editor.
 - Native features live in android/.../LauncherPlugin.java ("Launcher" plugin); JS calls them only through src/lib/launcher.ts, which has browser fallbacks.
 - Panel is laid out on a fixed 1024x600 stage and scaled to the screen (Stage.tsx), so the look is identical on any head unit density.
 - Settings and trip data stay in device localStorage: single-device launcher, no account.
-- Look is the "Cockpit holográfico" design (deep black, cyan/blue glow, Orbitron display + Rajdhani body via bundled @fontsource); fonts stay bundled for offline use.
+- Home uses the supplied clean automotive reference with bundled Outfit typography and a transparent car cutout; avoid heavy perpetual effects and keep fonts offline.
 - Car uses a bundled, alpha-transparent PNG cutout with CSS float/turn/reflection, not blend-mode background removal or WebGL: opaque JPEG backgrounds survive some head-unit compositors and the GPU is weak.
 - LauncherPlugin.findLaunchIntent falls back to scanning LAUNCHER activities and the manifest declares QUERY_ALL_PACKAGES, because head units often hide launch intents (sideloaded APK, no Play review).
 - Startup voice greeting uses Android TextToSpeech via Launcher.speak (WebView has no reliable speechSynthesis).
-- TravelMode is a separate full-viewport view; home shortcuts launch single apps, so the original cockpit remains unchanged.
+- TravelMode remains a separate full-viewport real-app pair view, accessible from the road-metrics screen; home shortcuts still launch single apps.
 - Real third-party apps use Launcher.launchTravelPair and Android multi-window APIs, never WebView embedding; Android owns placement and launch results report requests rather than unverified successful splits.
 - TravelPolicy gates adjacent launch to Android 12L+ or existing multi-window; earlier fullscreen devices require manual system split because public APIs cannot force it.
 - Travel app choices stay in separate device storage so legacy home settings are preserved.
@@ -48,5 +48,9 @@ use the editor.
 - Request the Android Home role once on first resume, with the system Home settings fallback on older devices; Android requires user consent rather than silently replacing the launcher.
 - Personal cockpit preferences extend legacy device settings and preserve favorites; diary snapshots have independent local storage so app updates and interrupted trips survive without an account.
 - Night mode uses SunCalc solar altitude with GPS and an explicit clock fallback without GPS; weather samples an estimated corridor to coordinates, never claiming access to third-party navigation routes.
-- Voice uses the Launcher plugin and explicit microphone consent only while the activity is foreground; contact commands open the Android dialer only for a unique contact number, never silently place calls.
-- Driving enlargement and optional startup overlays preserve the parked cockpit and separate TravelMode; shared behavioral rules live in cockpit.ts and journey accumulation in diary.ts for direct tests.
+- Voice uses a single explicit Launcher microphone request with a ten-second deadline, stop on final result, and stop on pause; never automatically re-arm or start wake-word detection. Contact requests use the Android dialer only for a unique number.
+- Shared behavioral rules stay in cockpit.ts, journey accumulation in diary.ts, and full-to-full fuel calculations in fuel.ts for direct tests; keep separate GPS lifetime distance so resetting a trip cannot reset fuel range.
+
+- Foreground greetings have a one-minute cooldown and respect the greeting mute setting; this prevents repeat speech during rapid Android focus transitions.
+- Native installed-app icons are cached by package update time and shared through useApps; drawer tiles use lazy decoding and progressive batches without blur to reduce head-unit rendering cost.
+- Fuel logs and contact favorites use independent device storage keys, preserving legacy preferences and trip history on upgrades.

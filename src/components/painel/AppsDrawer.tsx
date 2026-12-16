@@ -1,19 +1,24 @@
 import { useEffect, useMemo, useState } from "react";
-import { Map, Music, Navigation, Phone, Radio, Search, Settings as Gear, Youtube } from "lucide-react";
+import { Map as MapIcon, Mic, Music, Navigation, Phone, Radio, Search, Settings as Gear, Youtube } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Overlay, AppTile } from "./Overlay";
 import { useApps } from "./useApps";
 import type { Settings } from "@/lib/settings";
 
-type Props = { settings: Settings; onLaunch: (pkg: string, label: string) => void; onSettings: () => void; onClose: () => void };
+export function filterApps(apps: import("@/lib/launcher").InstalledApp[], query: string) {
+  const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+  return apps.filter(app => normalize(app.label).includes(normalize(query.trim())));
+}
 
-export function AppsDrawer({ settings, onLaunch, onSettings, onClose }: Props) {
+type Props = { settings: Settings; onLaunch: (pkg: string, label: string) => void; onSettings: () => void; onClose: () => void; onVoiceSearch: (onText: (text: string) => void) => void };
+
+export function AppsDrawer({ settings, onLaunch, onSettings, onClose, onVoiceSearch }: Props) {
   const { apps, error, native } = useApps(true);
   const [query, setQuery] = useState("");
   const [visibleCount, setVisibleCount] = useState(18);
   const icons = useMemo(() => new Map((apps ?? []).map((app) => [app.packageName, app.icon])), [apps]);
   const icon = (pkg: string) => icons.get(pkg);
-  const filteredApps = useMemo(() => (apps ?? []).filter((app) => app.label.toLocaleLowerCase("pt-BR").includes(query.trim().toLocaleLowerCase("pt-BR"))), [apps, query]);
+  const filteredApps = useMemo(() => filterApps(apps ?? [], query), [apps, query]);
   useEffect(() => setVisibleCount(18), [query]);
   const s = { strokeWidth: 1.3, className: "h-6 w-6" };
   return (
@@ -27,7 +32,7 @@ export function AppsDrawer({ settings, onLaunch, onSettings, onClose }: Props) {
           onClick={() => (settings.radio ? onLaunch(settings.radio, "Rádio") : onSettings())}
         />
         <AppTile label="Waze" icon={icon("com.waze")} fallback={<Navigation {...s} />} onClick={() => onLaunch("com.waze", "Waze")} />
-        <AppTile label="Google Maps" icon={icon("com.google.android.apps.maps")} fallback={<Map {...s} />} onClick={() => onLaunch("com.google.android.apps.maps", "Google Maps")} />
+        <AppTile label="Google Maps" icon={icon("com.google.android.apps.maps")} fallback={<MapIcon {...s} />} onClick={() => onLaunch("com.google.android.apps.maps", "Google Maps")} />
         <AppTile label="Spotify" icon={icon("com.spotify.music")} fallback={<Music {...s} />} onClick={() => onLaunch("com.spotify.music", "Spotify")} />
         <AppTile label="YouTube" icon={icon("com.google.android.youtube")} fallback={<Youtube {...s} />} onClick={() => onLaunch("com.google.android.youtube", "YouTube")} />
         <AppTile label="Telefone" fallback={<Phone {...s} />} onClick={() => onLaunch(settings.dock.phone, "Telefone")} />
@@ -44,7 +49,7 @@ export function AppsDrawer({ settings, onLaunch, onSettings, onClose }: Props) {
       ) : (
         <>
           <label className="mb-4 flex h-12 items-center gap-3 rounded-xl border border-line bg-popover px-4 text-mist">
-            <Search className="h-5 w-5 shrink-0" />
+            <Search className="h-5 w-5 shrink-0" /><Button variant="ghost" size="icon" aria-label="Buscar app por voz" onClick={() => onVoiceSearch(setQuery)}><Mic /></Button>
             <input aria-label="Buscar aplicativo" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar aplicativo..." className="h-full min-w-0 flex-1 bg-transparent text-[17px] text-foreground outline-none placeholder:text-mist" />
           </label>
           {filteredApps.length === 0 ? (

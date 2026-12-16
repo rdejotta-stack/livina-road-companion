@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { dialContact, alertBeep, listenVoice, navigateTo, openApp, speak, resumeVoiceCommands } from "@/lib/launcher";
+import { dialContact, alertBeep, listenVoice, navigateTo, openApp, speak, listApps } from "@/lib/launcher";
 import { isMoving, isNight, navigationUrl, parseVoiceCommand, reminderDue, speedAlert, type DestinationName } from "@/lib/cockpit";
 import { useRouteWeather } from "@/lib/route-weather";
 import type { Settings } from "@/lib/settings";
 
 export function useCockpit(settings: Settings, gps: { speed: number; coords: { lat: number; lon: number } | null }, now: Date | null, notify: (message: string) => void, configureDestination: () => void) {
   const [destination, setDestination] = useState<DestinationName>("Casa");
+  const transcriptTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [listening, setListening] = useState(false);
   const [voicePhase, setVoicePhase] = useState<"off" | "waiting" | "listening" | "processing" | "error">("off");
   const lastBeep = useRef(0);
-  const voiceArmedUntil = useRef(0);
+  const cleanupVoice = useRef<(() => void) | null>(null);
+  const voiceStarting = useRef(false);
+  const [transcript, setTranscript] = useState("");
   const current = useRef({ settings, notify, configureDestination });
   current.current = { settings, notify, configureDestination };
   const runDestination = async (name: DestinationName) => {
@@ -24,64 +27,45 @@ export function useCockpit(settings: Settings, gps: { speed: number; coords: { l
     if (alert === "normal") { lastBeep.current = 0; return; }
     if (Date.now() - lastBeep.current >= 30000) { lastBeep.current = Date.now(); void alertBeep(); }
   }, [alert, gps.speed]);
-  useEffect(() => {
-    if (!settings.voiceEnabled) { setListening(false); setVoicePhase("off"); return; }
-    let cancelled = false;
-    let stop: (() => void) | undefined;
-    void listenVoice((text) => {
-        setVoicePhase("processing");
-        const normalized = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-        const wake = /(?:ok(?:ay)?|o\s+que|ei|hey|ola)?[\s,]*livin(?:a|ia)\b/i.test(normalized);
-        if (!wake && Date.now() > voiceArmedUntil.current) return;
-        const commandText = normalized.replace(/^\s*(?:(?:ok|okay|ei|hey|ola)\s+)?livin(?:a|ia)\b[\s,]*/i, "").trim();
-        if (wake && !commandText) {
-          voiceArmedUntil.current = Date.now() + 10000;
-          current.current.notify("Estou ouvindo. Pode falar.");
-          void speak("Estou ouvindo. Pode falar.")
-            .then(() => resumeVoiceCommands())
-            .catch(() => current.current.notify("Não consegui ativar o reconhecimento do comando. Diga Ok Livina novamente."));
-          return;
-        }
-        voiceArmedUntil.current = Date.now() + 10000;
+  const startVoice = async (search?: (text: string) => void, fuel?: (text: string) => boolean) => {
+    if (voiceStarting.current) return;
+    cleanupVoice.current?.(); cleanupVoice.current = null;
+    voiceStarting.current = true;
+    setTranscript(""); setVoicePhase("listening");
+    try {
+      cleanupVoice.current = await listenVoice((text) => {
+        setTranscript(text);
+        if (transcriptTimer.current) clearTimeout(transcriptTimer.current);
+        transcriptTimer.current = setTimeout(() => setTranscript(""), 4500);
+        if (search) { search(text.replace(/^(?:buscar|abrir|abre)\s+(?:o\s+)?/i, "")); return; }
+        if (fuel?.(text)) return;
         const command = parseVoiceCommand(text);
         if (!command) {
-          current.current.notify("Não reconheci o comando. Pode repetir.");
-          void speak("Desculpe, não entendi o comando. Pode repetir?").catch(() => undefined);
-          return;
+          void listApps().then((apps) => {
+            const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+            const query = normalize(text).replace(/^(?:ok\s+)?livina[,\s]*/, "").replace(/^(?:abrir|abre|abr[a-z]*|tocar)\s+(?:o\s+)?/, "").trim();
+            const matches = apps.filter(app => normalize(app.label) === query);
+            if (matches.length === 1 && matches[0]) void openApp(matches[0].packageName, false).then(result=> { if (!result.ok) current.current.notify(result.reason); });
+            else current.current.notify("Não reconheci o comando. Toque no microfone para tentar novamente.");
+          }); return;
         }
-        voiceArmedUntil.current = 0;
-        if (command.kind === "destination") {
-          current.current.notify(`Preparando rota para ${command.destination}.`);
-          void speak(`Com certeza. Preparando a rota para ${command.destination}.`).catch(() => undefined);
-          void destinationRunner.current(command.destination);
-        } else if (command.kind === "contact") {
-          current.current.notify(`Abrindo discador para ${command.name}.`);
-          void speak("Certo. Abrindo o discador.").catch(() => undefined);
-          void dialContact(command.name).catch((e: unknown) => current.current.notify(e instanceof Error ? e.message : "Não foi possível abrir o contato"));
-        } else {
-          const appLabel = command.app === "music" ? "Spotify" : command.app === "video" ? "YouTube" : "Waze";
-          void openApp(current.current.settings.dock[command.app], false).then((result) => {
-            if (result.ok) {
-              current.current.notify(`Abrindo ${appLabel}.`);
-              void speak(`Com certeza. Abrindo ${appLabel}.`).catch(() => undefined);
-            } else {
-              current.current.notify(result.reason);
-              void speak(`Não consegui abrir ${appLabel}.`).catch(() => undefined);
-            }
-          });
-        }
+        if (command.kind === "destination") void destinationRunner.current(command.destination);
+        else if (command.kind === "contact") void dialContact(command.name).catch(e => current.current.notify(e instanceof Error ? e.message : "Contato indisponível"));
+        else void openApp(current.current.settings.dock[command.app], false).then(result => { if (!result.ok) current.current.notify(result.reason); });
       }, (active, error, phase) => {
-        if (!cancelled) {
-          setListening(active);
-          setVoicePhase(error ? "error" : phase ?? (active ? "listening" : "waiting"));
-          if (error) current.current.notify(error);
-        }
-      })
-        .then((cleanup) => { if (cancelled) cleanup(); else stop = cleanup; })
-        .catch((error: unknown) => { if (!cancelled) current.current.notify(error instanceof Error ? error.message : "Reconhecimento indisponível"); });
-    return () => { cancelled = true; stop?.(); };
-  }, [settings.voiceEnabled]);
+        setListening(active); setVoicePhase(error ? "error" : phase ?? "off");
+        if (error) current.current.notify(error);
+      }, setTranscript);
+    } catch(error) { setVoicePhase("error"); current.current.notify(error instanceof Error ? error.message : "Voz indisponível"); }
+    finally { voiceStarting.current = false; }
+  };
+  const stopVoice = () => { cleanupVoice.current?.(); cleanupVoice.current = null; setListening(false); setVoicePhase("off"); setTranscript(""); };
+  useEffect(() => {
+    const hide = () => { if (document.visibilityState === "hidden") { cleanupVoice.current?.(); cleanupVoice.current = null; setListening(false); setVoicePhase("off"); } };
+    document.addEventListener("visibilitychange", hide);
+    return () => { document.removeEventListener("visibilitychange", hide); cleanupVoice.current?.(); if (transcriptTimer.current) clearTimeout(transcriptTimer.current); };
+  }, []);
   const forecast = useRouteWeather(gps.coords, settings.destinations[destination], destination);
   const reminders = now ? settings.reminders.filter((r) => reminderDue(r, now, settings.odometer)) : [];
-  return { night: !!now && settings.autoNight && isNight(now, gps.coords), moving: isMoving(gps.speed), alert, listening, voicePhase, forecast, reminders, runDestination };
+  return { night: !!now && settings.autoNight && isNight(now, gps.coords), moving: isMoving(gps.speed), alert, listening, voicePhase, forecast, reminders, runDestination, startVoice, stopVoice, transcript };
 }

@@ -30,7 +30,8 @@ interface LauncherPlugin {
   stopVoice(): Promise<void>;
   openVoiceSettings(): Promise<void>;
   addListener(event: "voiceResult", listener: (data: { text: string }) => void): Promise<PluginListenerHandle>;
-  addListener(event: "voiceStatus", listener: (data: { listening: boolean; error: string }) => void): Promise<PluginListenerHandle>;
+  addListener(event: "voiceStatus", listener: (data: { listening: boolean; error: string; phase?: VoicePhase }) => void): Promise<PluginListenerHandle>;
+  addListener(event: "voicePartial", listener: (data: { text: string }) => void): Promise<PluginListenerHandle>;
   getTravelCapabilities(): Promise<TravelCapabilities>;
   launchTravelPair(o: { left: string; right: string }): Promise<TravelLaunch>;
 }
@@ -161,21 +162,45 @@ export async function resumeVoiceCommands() {
   await Launcher.resumeVoice();
 }
 
-export async function listenVoice(onText: (text: string) => void, onStatus: (listening: boolean, error: string, phase?: VoicePhase) => void) {
-  if (!isNative()) throw new Error("Ok Livina disponível no APK, com microfone autorizado.");
-  const result = await Launcher.addListener("voiceResult", (event) => onText(event.text));
-  const status = await Launcher.addListener("voiceStatus", (event) => onStatus(event.listening, event.error, event.phase));
+type BrowserRecognition = {
+  lang: string; continuous: boolean; interimResults: boolean;
+  onresult: ((event: { results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+  onerror: (() => void) | null; onend: (() => void) | null;
+  start(): void; abort(): void;
+};
+export async function listenVoice(onText: (text: string) => void, onStatus: (listening: boolean, error: string, phase?: VoicePhase) => void, onPartial: (text: string) => void = () => undefined) {
+  if (!isNative()) {
+    const browser = window as Window & { SpeechRecognition?: new () => BrowserRecognition; webkitSpeechRecognition?: new () => BrowserRecognition };
+    const Recognition = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
+    if (!Recognition) throw new Error("O reconhecimento de voz está disponível no APK da central.");
+    const recognition = new Recognition();
+    recognition.lang = "pt-BR"; recognition.continuous = false; recognition.interimResults = true;
+    const stop = () => { clearTimeout(deadline); recognition.abort(); onStatus(false, "", "off"); };
+    const deadline = setTimeout(stop, 10000);
+    recognition.onresult = (event) => {
+      for (let i = 0; i < event.results.length; i++) {
+        const row = event.results[i]; if (!row) continue;
+        onPartial(row[0].transcript);
+        if (row.isFinal) { stop(); onText(row[0].transcript); return; }
+      }
+    };
+    recognition.onerror = () => { stop(); onStatus(false, "Não foi possível ouvir. Confira a permissão do microfone.", "error"); };
+    recognition.onend = () => { clearTimeout(deadline); onStatus(false, "", "off"); };
+    recognition.start(); onStatus(true, "", "listening");
+    return stop;
+  }
+  const handles: PluginListenerHandle[] = [];
   try {
+    handles.push(await Launcher.addListener("voiceResult", (event) => onText(event.text)));
+    handles.push(await Launcher.addListener("voicePartial", (event) => onPartial(event.text)));
+    handles.push(await Launcher.addListener("voiceStatus", (event) => onStatus(event.listening, event.error, event.phase)));
     await Launcher.startVoice();
   } catch (error) {
-    await result.remove();
-    await status.remove();
-    const reason = error instanceof Error ? error.message : String(error ?? "");
-    if (reason.includes("microphone_denied")) throw new Error("Permita o acesso ao microfone para o Livina Painel nas configurações do Android.");
-    if (reason.includes("voice_unavailable")) throw new Error("Esta central não encontrou um serviço de reconhecimento de voz. Instale/ative o app de reconhecimento de voz e o idioma português.");
-    throw new Error("Não foi possível iniciar o microfone. Confira a permissão e o serviço de voz da central.");
+    await Promise.all(handles.map((handle) => handle.remove()));
+    const reason = error instanceof Error ? error.message : "";
+    throw new Error(reason.includes("microphone_denied") ? "Permita acesso ao microfone nas configurações do Android." : "Ative o serviço de voz em português nas configurações da central.");
   }
-  return () => { void Launcher.stopVoice(); void result.remove(); void status.remove(); };
+  return () => { void Launcher.stopVoice(); handles.forEach((handle) => void handle.remove()); };
 }
 
 /** Map on one side, media on the other. */

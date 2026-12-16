@@ -51,7 +51,7 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
           if [ ! -x "$SDKMANAGER" ]; then
-            SDKMANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)"
+            SDKMANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
           fi
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
@@ -68,11 +68,11 @@ jobs:
         shell: bash
         run: |
           if [ ! -s android/app/debug.keystore ]; then
-            keytool -genkeypair -v \\
-              -keystore android/app/debug.keystore \\
-              -storepass android -alias androiddebugkey \\
-              -keypass android \\
-              -dname "CN=Android Debug,O=Android,C=US" \\
+            keytool -genkeypair -v \
+              -keystore android/app/debug.keystore \
+              -storepass android -alias androiddebugkey \
+              -keypass android \
+              -dname "CN=Android Debug,O=Android,C=US" \
               -keyalg RSA -keysize 2048 -validity 10000
           fi
           test -s android/app/debug.keystore
@@ -83,9 +83,9 @@ jobs:
         shell: bash
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            mkdir -p "$HOME/.android"
-            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
-            chmod 600 "$HOME/.android/debug.keystore"
+            mkdir -p android/app
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/debug.keystore
+            chmod 600 android/app/debug.keystore
           fi
 
       - name: Instalar dependências
@@ -99,19 +99,6 @@ jobs:
 
       - name: Conferir tela offline
         run: test -s android/app/src/main/assets/public/index.html
-
-      - name: Preparar modelo de reconhecimento offline em português
-        shell: bash
-        run: |
-          MODEL_DIR="android/app/src/main/assets/vosk-model-small-pt-0.3"
-          mkdir -p android/app/src/main/assets
-          curl --fail --location --retry 3 --retry-delay 2 \
-            https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip \
-            --output /tmp/vosk-model-small-pt-0.3.zip
-          echo "6e1ce909032e1afa7a88e68a3d628ecafff302bdf195befab308826c395e93b7  /tmp/vosk-model-small-pt-0.3.zip" | sha256sum --check
-          unzip -q /tmp/vosk-model-small-pt-0.3.zip -d android/app/src/main/assets
-          test -s "$MODEL_DIR/final.mdl"
-          printf '%s\n' "$GITHUB_SHA" > "$MODEL_DIR/uuid"
 
       - name: Gerar APK instalável
         working-directory: android

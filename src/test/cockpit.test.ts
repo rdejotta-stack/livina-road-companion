@@ -65,6 +65,13 @@ describe("journey diary", () => {
     if (!second.state.active) throw new Error("Missing active trip");
     expect(averageKmh(second.state.active)).toBeCloseTo(36);
   });
+  it("does not count parked time toward the two-hour driving reminder", () => {
+    const first = diaryStep(EMPTY_JOURNEY, start, 36, 0);
+    const second = diaryStep(first.state, start + 10000, 36, .1);
+    const parked = diaryStep(second.state, start + 20000, 0, 0);
+    expect(parked.state.active?.drivingMs).toBe(10000);
+    expect(parked.state.active?.durationMs).toBe(20000);
+  });
   it("finishes after 3 parked minutes and persists across a restart", () => {
     const moving = diaryStep(EMPTY_JOURNEY, start, 20, 1);
     persistJourney(moving.state, null);

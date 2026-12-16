@@ -24,11 +24,22 @@
 - Startup and command speech now wait for Android TextToSpeech completion instead of reporting success immediately.
 - Brazilian Portuguese is required explicitly; missing language data produces a visible error rather than silently switching to an unrelated default voice.
 - Spoken confirmations are neutral and do not assume which family member is driving.
-- True hands-free `Ok Livina` detection remains pending a custom wake-word model and Picovoice AccessKey; do not represent the existing Android SpeechRecognizer retry loop as a wake-word engine.
+- Superseded by the December 16 request: voice now starts only on explicit tap.
 
 
-## Offline wake-word (2026-12-11)
-- Replaced idle Android SpeechRecognizer retries with a Vosk Portuguese offline wake-word listener for "Ok Livina".
-- The Android SpeechRecognizer is started only after the wake phrase and spoken prompt, then returns to the local wake-word listener after one command.
-- The Portuguese small model is downloaded and SHA-256 verified during the APK workflow; it is bundled into the APK for first-run offline extraction.
-- Physical microphone routing, wake phrase accuracy, thermal/memory use, and command handoff still require testing on the user's Knup head unit.
+## Voz sob demanda (substitui detector permanente)
+- Microfone apenas por toque; um comando e prazo total de 10 segundos, sem retorno ao detector de palavra de ativação.
+- Removido download do modelo de palavra de ativação do workflow; a escuta permanente foi explicitamente rejeitada.
+- Verificação de voz real requer a central física.
+
+## Evolução solicitada em 16 de dezembro
+- [x] Voz sob demanda, encerramento automático e saudação com intervalo e silêncio.
+- [x] GPS com permissão, recuperação e viagem acumulada.
+- [x] Gaveta leve, ícones em cache e busca por voz.
+- [x] Painel da referência, destinos sugeridos e telefone favorito.
+- [x] Estrada com métricas e descanso após 2 horas, mantendo divisão de apps.
+- [x] Histórico de abastecimento, consumo e autonomia estimada no aparelho.
+- [x] Testes, verificação visual e conferência do workflow APK.
+
+- [x] Tanque confirmado pelo usuário: 50 litros, com testes concretos.
+- [ ] Confirmar áudio e reconhecimento reais, GPS e fluidez da grade na central — requer o APK e o aparelho físico.

@@ -12,6 +12,7 @@ export type Settings = {
   family: string;
   voice: "natural" | "grave";
   voiceEnabled: boolean;
+  greetingEnabled: boolean;
   autoNight: boolean;
   highlight: Highlight;
   speedLimit: number;
@@ -34,6 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   family: "Santos",
   voice: "grave",
   voiceEnabled: false,
+  greetingEnabled: true,
   autoNight: true,
   highlight: "cyan",
   speedLimit: 0,
