@@ -13,6 +13,10 @@ describe("native bounded microphone policy",()=>{
     expect(java).toContain("RecognizerIntent.EXTRA_PREFER_OFFLINE, false");
   });
   it("falls back to the bundled local Portuguese model",()=>expect(java).toContain('StorageService.unpack(getContext(), "vosk-model-small-pt-0.3"'));
-  it("stops listening before publishing the final command",()=>expect(java).toMatch(/String text = words[\\s\\S]*?finishVoice\\(\\"\\"\\);[\\s\\S]*?notifyListeners\\(\\"voiceResult\\", event\\)/));
+  it("stops listening before publishing the final command",()=>{
+    const block = java.slice(java.indexOf("public void onResults"), java.indexOf("public void onPartialResults"));
+    expect(block.indexOf('finishVoice("");')).toBeGreaterThan(-1);
+    expect(block.indexOf('finishVoice("");')).toBeLessThan(block.indexOf('notifyListeners("voiceResult", event)'));
+  });
   it("stops microphone when the activity leaves foreground",()=>expect(java).toContain('voiceForeground = false; finishVoice("");'));
 });
