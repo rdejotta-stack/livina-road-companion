@@ -156,6 +156,10 @@ public class LauncherPlugin extends Plugin {
 
     // One foreground command per explicit microphone tap. Never re-arm on resume.
     private final Runnable voiceDeadline = () -> finishVoice("");
+    private void extendVoiceDeadline() {
+        voiceHandler.removeCallbacks(voiceDeadline);
+        voiceHandler.postDelayed(voiceDeadline, 6000);
+    }
 
     @PluginMethod
     public void startVoice(PluginCall call) {
@@ -185,7 +189,7 @@ public class LauncherPlugin extends Plugin {
             try {
                 voiceStatus(true, "", "listening");
                 recognizer.startListening(intent);
-                voiceHandler.postDelayed(voiceDeadline, 10000);
+                extendVoiceDeadline();
                 call.resolve();
             } catch (Exception e) { finishVoice("Não foi possível acessar o microfone."); call.reject("voice_unavailable"); }
         });
@@ -199,7 +203,7 @@ public class LauncherPlugin extends Plugin {
             recognizer = SpeechRecognizer.createSpeechRecognizer(getContext());
             recognizer.setRecognitionListener(new RecognitionListener() {
                 public void onReadyForSpeech(Bundle b) { if (commandListening) voiceStatus(true, "", "listening"); }
-                public void onBeginningOfSpeech() {}
+                public void onBeginningOfSpeech() { if (commandListening) extendVoiceDeadline(); }
                 public void onRmsChanged(float rms) {}
                 public void onBufferReceived(byte[] b) {}
                 public void onEndOfSpeech() {
@@ -226,6 +230,7 @@ public class LauncherPlugin extends Plugin {
                     if (!commandListening) return;
                     ArrayList<String> words = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     if (words != null && !words.isEmpty()) {
+                        extendVoiceDeadline();
                         JSObject event = new JSObject(); event.put("text", words.get(0));
                         notifyListeners("voicePartial", event);
                     }
