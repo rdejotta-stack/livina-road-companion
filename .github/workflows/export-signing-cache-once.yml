@@ -1,0 +1,46 @@
+name: Exportar chave de assinatura existente (uso único)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  exportar-chave-existente:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Restaurar somente o cache existente
+        uses: actions/cache/restore@v5
+        with:
+          path: android/app/debug.keystore
+          key: livina-android-signing-v2
+          fail-on-cache-miss: true
+
+      - name: Validar que a chave existente foi restaurada
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s android/app/debug.keystore || {
+            echo "::error::O cache livina-android-signing-v2 não contém android/app/debug.keystore."
+            exit 1
+          }
+          keytool -list -keystore android/app/debug.keystore -storepass android -alias androiddebugkey >/dev/null
+          sha256sum android/app/debug.keystore
+
+      - name: Empacotar chave para migração manual
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p exportacao
+          cp android/app/debug.keystore exportacao/debug.keystore
+
+      - name: Publicar artefato temporário privado
+        uses: actions/upload-artifact@v6
+        with:
+          name: livina-keystore-migracao-temporaria
+          path: exportacao/debug.keystore
+          if-no-files-found: error
+          retention-days: 1
