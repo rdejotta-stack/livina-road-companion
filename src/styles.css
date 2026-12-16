@@ -290,8 +290,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--navy);
 .dock-symbol svg { width:28px; height:28px; }
 .dock-symbol img { width:38px; height:38px; object-fit:contain; border-radius:0; }
 .dock-spotify { color:var(--app-green); }
-.dock-youtube { color:var(--app-red); background:var(--app-light); }
-.dock-telefone { color:var(--app-light); background:var(--app-green); }
+.dock-youtube { color:var(--app-red); background:transparent; }
+.dock-telefone { color:var(--app-green); background:transparent; }
 .mic-button { height:58px; width:58px; border-radius:50%; background:var(--cyan); color:var(--navy); box-shadow:var(--glow); flex-shrink:0; }
 .mic-button svg { width:29px; height:29px; }
 .road-button { height:65px; width:84px; padding:6px; flex-direction:column; font-size:11px; white-space:normal; background:var(--surface); }

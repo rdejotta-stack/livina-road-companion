@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bluetooth, Cloud, CloudFog, CloudLightning, CloudRain, LayoutGrid, MapPin, Music, Navigation, Pause, Play, Radio, SkipBack, SkipForward, Sun, Wifi, Youtube, Home, BriefcaseBusiness, GraduationCap, Mic, NotebookPen, Settings as SettingsIcon, Phone, Fuel, Gauge, Route as RouteIcon, Signal, ArrowLeft } from "lucide-react";
+import { Bluetooth, Cloud, CloudFog, CloudLightning, CloudRain, LayoutGrid, MapPin, Music, Navigation, Pause, Play, Radio, SkipBack, SkipForward, Sun, Wifi, Youtube, Home, BriefcaseBusiness, GraduationCap, Mic, NotebookPen, Settings as SettingsIcon, Phone, Fuel, Gauge, Signal, ArrowLeft } from "lucide-react";
 import carImage from "@/assets/livina-cutout.png";
 import { Stage } from "./Stage";
 import { AppsDrawer } from "./AppsDrawer";
@@ -75,7 +75,7 @@ function MiniMap({ coords }: { coords: { lat: number; lon: number } | null }) {
     return () => window.clearInterval(timer);
   }, []);
   const mapUrl = center
-    ? \`https://maps.google.com/maps?q=\${center.lat.toFixed(5)}%2C\${center.lon.toFixed(5)}&z=16&output=embed\`
+    ? "https://maps.google.com/maps?q=" + center.lat.toFixed(5) + "%2C" + center.lon.toFixed(5) + "&z=16&output=embed"
     : "https://maps.google.com/maps?q=Sao+Bernardo+do+Campo,+SP&z=12&output=embed";
   return <div className="mini-map-wrap">
     <iframe key={mapUrl} title="Mapa de navegação Google Maps" src={mapUrl} loading="lazy" referrerPolicy="no-referrer-when-downgrade" tabIndex={-1} aria-hidden="true" />
