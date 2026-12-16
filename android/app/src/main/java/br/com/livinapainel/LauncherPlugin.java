@@ -155,7 +155,8 @@ public class LauncherPlugin extends Plugin {
     }
 
     // One foreground command per explicit microphone tap. Never re-arm on resume.
-    private final Runnable voiceDeadline = () -> finishVoice("");
+    private final Runnable voiceDeadline = () -> finishVoice("Tempo para falar encerrado. Toque no microfone para tentar novamente.");
+    private void extendVoiceDeadline() { voiceHandler.removeCallbacks(voiceDeadline); voiceHandler.postDelayed(voiceDeadline, 6000); }
 
     @PluginMethod
     public void startVoice(PluginCall call) {
@@ -181,11 +182,12 @@ public class LauncherPlugin extends Plugin {
             intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
             intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
             intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
-            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L);
+            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 6000L);
+            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 6000L);
             try {
                 voiceStatus(true, "", "listening");
                 recognizer.startListening(intent);
-                voiceHandler.postDelayed(voiceDeadline, 10000);
+                extendVoiceDeadline();
                 call.resolve();
             } catch (Exception e) { finishVoice("Não foi possível acessar o microfone."); call.reject("voice_unavailable"); }
         });
@@ -199,7 +201,7 @@ public class LauncherPlugin extends Plugin {
             recognizer = SpeechRecognizer.createSpeechRecognizer(getContext());
             recognizer.setRecognitionListener(new RecognitionListener() {
                 public void onReadyForSpeech(Bundle b) { if (commandListening) voiceStatus(true, "", "listening"); }
-                public void onBeginningOfSpeech() {}
+                public void onBeginningOfSpeech() { if (commandListening) extendVoiceDeadline(); }
                 public void onRmsChanged(float rms) {}
                 public void onBufferReceived(byte[] b) {}
                 public void onEndOfSpeech() {
@@ -224,6 +226,7 @@ public class LauncherPlugin extends Plugin {
                 }
                 public void onPartialResults(Bundle b) {
                     if (!commandListening) return;
+                    extendVoiceDeadline();
                     ArrayList<String> words = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     if (words != null && !words.isEmpty()) {
                         JSObject event = new JSObject(); event.put("text", words.get(0));
