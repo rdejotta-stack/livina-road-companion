@@ -1,0 +1,62 @@
+name: Build Livina OpenLauncher Stage A
+
+on:
+  push:
+    branches:
+      - openlauncher-livina/stage-a-import
+    paths:
+      - '.github/workflows/openlauncher-livina.yml'
+      - 'openlauncher-livina/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-stage-a:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout integration branch
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Restore stable Android debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: livina-openlauncher-debug-signing-v1
+
+      - name: Download upstream OpenLauncher v0.0.5 source
+        run: |
+          curl --fail --location --retry 3 https://github.com/dw2lam/openlauncher/archive/refs/tags/v0.0.5.tar.gz -o /tmp/openlauncher.tar.gz
+          mkdir -p "$RUNNER_TEMP/openlauncher"
+          tar -xzf /tmp/openlauncher.tar.gz -C "$RUNNER_TEMP/openlauncher" --strip-components=1
+
+      - name: Apply isolated Livina package and version
+        working-directory: ${{ runner.temp }}/openlauncher
+        run: |
+          sed -i 's/applicationId  = "com.openlauncher.app"/applicationId  = "br.com.livinapainel.openlauncher"/' app/build.gradle.kts
+          sed -i 's/targetSdk      = 36/targetSdk      = 29/' app/build.gradle.kts
+          sed -i 's/versionCode    = 6/versionCode    = 1/' app/build.gradle.kts
+          sed -i 's/versionName    = "0.0.5"/versionName    = "0.0.5-livina.1"/' app/build.gradle.kts
+          sed -i 's/android:label="Open Launcher"/android:label="Livina OpenLauncher"/' app/src/main/AndroidManifest.xml
+          grep -E 'applicationId|minSdk|targetSdk|versionCode|versionName' app/build.gradle.kts
+
+      - name: Build installable debug APK
+        working-directory: ${{ runner.temp }}/openlauncher
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Upload Stage A APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Livina-OpenLauncher-StageA
+          path: ${{ runner.temp }}/openlauncher/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
