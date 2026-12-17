@@ -1,31 +1,20 @@
-# Livina Road Companion — OpenLauncher edition
+# Livina OpenLauncher — integração isolada
 
-This branch is an isolated development line for a second launcher based on the MIT-licensed
-`dw2lam/openlauncher` project. It does not modify the `main` branch or the existing
-`br.com.livinapainel` application.
+Esta branch é um projeto de teste separado. Não substitui nem altera o launcher Livina de produção em `main`.
 
-## Source baseline
+## Base
+- Projeto upstream: https://github.com/dw2lam/openlauncher
+- Versão de origem: v0.0.5
+- Licença: MIT; aviso e condições preservados em `LICENSE-MIT.txt`.
+- Fonte upstream baixada no workflow de build.
 
-- Upstream: https://github.com/dw2lam/openlauncher
-- Imported baseline supplied for this work: OpenLauncher 0.0.5 source archive.
-- Preserve upstream MIT license notice and attribution in all redistributed source and binaries.
-- Keep the upstream widget-grid implementation (drag, cell resize, add/remove) and sidebar.
+## Compatibilidade alvo
+- minSdk 21 (mantido).
+- targetSdk 29 para a multimídia Android 10/API 29.
+- applicationId isolado: `br.com.livinapainel.openlauncher`.
+- APK debug universal, sem filtro ABI.
 
-## Compatibility contract
+## Etapa A
+O workflow `.github/workflows/openlauncher-livina.yml` baixa a tag upstream, aplica o identificador isolado e gera APK instalável. O primeiro build cria uma chave debug persistida pelo cache do GitHub Actions para reutilizar a mesma assinatura nos builds seguintes. Como o cache pode expirar, uma chave de assinatura permanente deverá ser configurada antes da distribuição final.
 
-- Head unit target: Android 10 / API 29, 32-bit ARM userspace (`armv8l`).
-- `minSdk = 21`; do not raise it.
-- Include `armeabi-v7a` (or a universal APK); never arm64-only.
-- Keep effects and transitions lightweight.
-- Use a dedicated, fixed application ID, separate from `br.com.livinapainel`.
-- All builds of this app must use the same signing key. Never commit signing material or print secrets.
-
-## Planned staged delivery
-
-A. Isolated package, Android 10 compatibility, stable signing, install alongside current launcher.
-B. Portuguese-Brazilian UI and Livina home preset based on the supplied mockup.
-C. Real embedded OpenStreetMap/osmdroid map and editable Livina maintenance widget.
-D. Portuguese greeting using the device's pt-BR TTS only when available, with mute and cooldown.
-
-No APK is considered delivered until a successful build artifact exists and its package metadata
-and signing certificate have been verified.
+As etapas de layout, mapa, Saúde do Livina e saudação só começam depois de confirmar a instalação desta etapa.
