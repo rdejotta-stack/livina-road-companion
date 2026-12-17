@@ -25,25 +25,20 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Restore persistent debug signing key cache
+      # Never generate a replacement signing key. If the original cached key
+      # is unavailable, stop instead of producing an APK with a new signature.
+      - name: Restore the fixed Livina signing key
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
           key: livina-openlauncher-debug-signing-v2
+          fail-on-cache-miss: true
 
-      - name: Ensure signing key exists before build
+      - name: Verify fixed signing key is present
         shell: bash
         run: |
-          mkdir -p "$HOME/.android"
-          if [ ! -f "$HOME/.android/debug.keystore" ]; then
-            keytool -genkeypair -v \
-              -keystore "$HOME/.android/debug.keystore" \
-              -storepass android -keypass android \
-              -alias androiddebugkey \
-              -dname "CN=Android Debug,O=Android,C=US" \
-              -keyalg RSA -keysize 2048 -validity 10000
-          fi
           test -s "$HOME/.android/debug.keystore"
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
 
       - name: Download upstream OpenLauncher v0.0.5 source
         run: |
@@ -56,8 +51,8 @@ jobs:
         run: |
           sed -i 's/applicationId  = "com.openlauncher.app"/applicationId  = "br.com.livinapainel.openlauncher"/' app/build.gradle.kts
           sed -i 's/targetSdk      = 36/targetSdk      = 29/' app/build.gradle.kts
-          sed -i 's/versionCode    = 6/versionCode    = 2/' app/build.gradle.kts
-          sed -i 's/versionName    = "0.0.5"/versionName    = "0.0.5-livina.2"/' app/build.gradle.kts
+          sed -i 's/versionCode    = 6/versionCode    = 3/' app/build.gradle.kts
+          sed -i 's/versionName    = "0.0.5"/versionName    = "0.0.5-livina.3"/' app/build.gradle.kts
           sed -i 's/android:label="Open Launcher"/android:label="Livina OpenLauncher"/' app/src/main/AndroidManifest.xml
           grep -E 'applicationId|minSdk|targetSdk|versionCode|versionName' app/build.gradle.kts
           grep -q 'minSdk         = 21' app/build.gradle.kts
@@ -68,7 +63,7 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon --stacktrace assembleDebug
 
-      - name: Re-sign APK with legacy and modern schemes
+      - name: Sign APK with the fixed key (v1 and v2)
         working-directory: ${{ runner.temp }}/openlauncher
         shell: bash
         run: |
@@ -82,14 +77,26 @@ jobs:
             --v2-signing-enabled true \
             --v3-signing-enabled false \
             --v4-signing-enabled false \
-            --out app/build/outputs/apk/debug/livina-openlauncher-v2.apk \
+            --out app/build/outputs/apk/debug/livina-openlauncher-v3.apk \
             app/build/outputs/apk/debug/app-debug.apk
-          "$BUILD_TOOLS/apksigner" verify --verbose app/build/outputs/apk/debug/livina-openlauncher-v2.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose app/build/outputs/apk/debug/livina-openlauncher-v3.apk
+
+      - name: Validate package, SDK and 32-bit ABI
+        working-directory: ${{ runner.temp }}/openlauncher
+        shell: bash
+        run: |
+          BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          APK="app/build/outputs/apk/debug/livina-openlauncher-v3.apk"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | tee /tmp/livina-badging.txt
+          grep -q "package: name='br.com.livinapainel.openlauncher' versionCode='3'" /tmp/livina-badging.txt
+          grep -q "sdkVersion:'21'" /tmp/livina-badging.txt
+          unzip -Z1 "$APK" | grep -q '^lib/armeabi-v7a/'
+          test -s "$APK"
 
       - name: Upload Stage A APK
         uses: actions/upload-artifact@v4
         with:
-          name: Livina-OpenLauncher-StageA-v2
-          path: ${{ runner.temp }}/openlauncher/app/build/outputs/apk/debug/livina-openlauncher-v2.apk
+          name: Livina-OpenLauncher-StageA-v3
+          path: ${{ runner.temp }}/openlauncher/app/build/outputs/apk/debug/livina-openlauncher-v3.apk
           if-no-files-found: error
           retention-days: 30
